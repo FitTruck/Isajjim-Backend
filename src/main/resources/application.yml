@@ -133,3 +133,7 @@ auth:
 
 limits:
   sessions-per-user: ${LIMITS_SESSIONS_PER_USER:32}
+  analysis-images-per-minute: ${LIMITS_ANALYSIS_IMAGES_PER_MINUTE:100}
+  uploads-per-minute: ${LIMITS_UPLOADS_PER_MINUTE:200}
+  summaries-per-minute: ${LIMITS_SUMMARIES_PER_MINUTE:10}
+  concurrent-summaries: ${LIMITS_CONCURRENT_SUMMARIES:8}
