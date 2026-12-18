@@ -154,7 +154,10 @@ public interface EstimateApi {
             success = @ApiSuccessResponseExplanation(
                     responseClass = EstimateChatSummaryResponse.class,
                     description = "응답 성공"
-            )
+            ),
+            errors = {
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.TOO_MANY_REQUESTS)
+            }
     )
     ResponseEntity<ApiResponse<EstimateChatSummaryResponse>> chatSummary(
             @RequestBody String chatContent
