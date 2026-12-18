@@ -10,8 +10,12 @@ public class SignUpRequest {
 
             @Schema(description = "OIDC 토큰") @NotBlank(message = "OIDC 토큰은 필수 입력값입니다.") String idToken,
 
-            boolean termsAgreed,
+            @Schema(description = "약관 동의 여부 (생략 시 false)") Boolean termsAgreed,
 
             @Schema(description = "인증 코드 (Refresh Token 발급용)", example = "c8f2...") String authCode) {
+
+        public Oidc {
+            termsAgreed = Boolean.TRUE.equals(termsAgreed);
+        }
     }
 }

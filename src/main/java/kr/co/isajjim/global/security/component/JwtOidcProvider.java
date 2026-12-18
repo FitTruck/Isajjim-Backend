@@ -1,8 +1,8 @@
 package kr.co.isajjim.global.security.component;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.JwtException;
@@ -96,7 +96,7 @@ public class JwtOidcProvider {
 			return Map.of("header", header, "payload", payload);
 		} catch (IllegalArgumentException e) {
             throw new BaseException(ResponseCode.INVALID_JWT_TOKEN);
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			throw new RuntimeException(e);
 		}
 	}
