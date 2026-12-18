@@ -74,33 +74,35 @@ public class CreditChargeOrder extends BaseEntity {
                 .build();
     }
 
-    public void complete(String paymentKey, String tossStatus, LocalDateTime approvedAt) {
-        assertReady();
-        this.status = CreditChargeStatus.DONE;
+    public void startConfirmation(String paymentKey) {
+        requireStatus(CreditChargeStatus.READY);
         this.paymentKey = paymentKey;
-        this.tossStatus = tossStatus;
+        this.status = CreditChargeStatus.CONFIRMING;
+    }
+
+    public void complete(LocalDateTime approvedAt) {
+        requireStatus(CreditChargeStatus.CONFIRMING);
+        this.status = CreditChargeStatus.DONE;
+        this.tossStatus = "DONE";
         this.approvedAt = approvedAt;
     }
 
-    public void fail(String failReason) {
-        assertReady();
-        this.status = CreditChargeStatus.FAILED;
-        this.failReason = failReason;
+    public void startRefund(String reason) {
+        requireStatus(CreditChargeStatus.DONE);
+        this.status = CreditChargeStatus.REFUNDING;
+        this.refundReason = reason;
     }
 
-    // Toss 결제취소가 성공한 뒤에만 호출된다. DONE 상태(정상 충전 완료)만 환불 대상이다.
-    public void refund(String refundReason, LocalDateTime refundedAt) {
-        if (this.status != CreditChargeStatus.DONE) {
-            throw new IllegalStateException("환불 가능한 상태의 충전 건이 아닙니다.");
-        }
+    public void refund(LocalDateTime refundedAt) {
+        requireStatus(CreditChargeStatus.REFUNDING);
         this.status = CreditChargeStatus.REFUNDED;
-        this.refundReason = refundReason;
+        this.tossStatus = "CANCELED";
         this.refundedAt = refundedAt;
     }
 
-    private void assertReady() {
-        if (this.status != CreditChargeStatus.READY) {
-            throw new IllegalStateException("이미 처리된 크레딧 충전 주문입니다.");
+    private void requireStatus(CreditChargeStatus expected) {
+        if (status != expected) {
+            throw new IllegalStateException("잘못된 충전 주문 상태입니다.");
         }
     }
 }

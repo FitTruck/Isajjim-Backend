@@ -4,5 +4,7 @@ public enum CreditChargeStatus {
     READY,
     DONE,
     FAILED,
-    REFUNDED
+    REFUNDED,
+    CONFIRMING,
+    REFUNDING
 }

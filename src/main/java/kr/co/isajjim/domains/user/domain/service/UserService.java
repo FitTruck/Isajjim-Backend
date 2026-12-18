@@ -46,6 +46,11 @@ public class UserService {
         return (keyword == null || keyword.isBlank()) ? null : keyword.trim();
     }
 
+    public UserEntity getUserForUpdate(Long userId) {
+        return userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new BaseException(ResponseCode.NOT_FOUND_USER));
+    }
+
     public UserProfile lockChatParticipants(Long myId, Long targetId) {
         var users = userRepository.findParticipantsForUpdate(myId, targetId, UserStatus.ACTIVE);
         if (users.size() != 2) {

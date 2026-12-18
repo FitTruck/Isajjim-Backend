@@ -3,6 +3,9 @@ package kr.co.isajjim.domains.credit.persistence.entity;
 import jakarta.persistence.*;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.global.base.entity.BaseEntity;
+import kr.co.isajjim.global.common.ResponseCode;
+import kr.co.isajjim.global.exception.BaseException;
+import org.hibernate.annotations.ColumnDefault;
 import lombok.*;
 
 @Entity
@@ -24,6 +27,15 @@ public class CreditBalance extends BaseEntity {
 
     private Long balance;
 
+    // 취소 결과가 확정되기 전에는 원장 잔액을 유지하고 사용 가능액만 줄인다.
+    @Column(name = "reserved_credits", nullable = false)
+    @ColumnDefault("0")
+    private long reservedCredits;
+
+    public long available() {
+        return balance - reservedCredits;
+    }
+
     public static CreditBalance createEmpty(UserEntity user) {
         return CreditBalance.builder()
                 .user(user)
@@ -32,13 +44,39 @@ public class CreditBalance extends BaseEntity {
     }
 
     public void increase(Long amount) {
-        this.balance += amount;
+        requirePositive(amount);
+        balance = Math.addExact(balance, amount);
     }
 
     public void decrease(Long amount) {
-        if (this.balance < amount) {
-            throw new IllegalStateException("보유 크레딧이 부족합니다.");
+        checkAvailable(amount);
+        balance -= amount;
+    }
+
+    public void reserve(Long amount) {
+        checkAvailable(amount);
+        reservedCredits += amount;
+    }
+
+    public void settleRefund(Long amount) {
+        requirePositive(amount);
+        if (reservedCredits < amount || balance < amount) {
+            throw new IllegalStateException("환불 대기 잔액이 부족합니다.");
         }
-        this.balance -= amount;
+        reservedCredits -= amount;
+        balance -= amount;
+    }
+
+    private void checkAvailable(Long amount) {
+        requirePositive(amount);
+        if (available() < amount) {
+            throw new BaseException(ResponseCode.INSUFFICIENT_CREDIT);
+        }
+    }
+
+    private void requirePositive(Long amount) {
+        if (amount == null || amount <= 0) {
+            throw new IllegalArgumentException("크레딧 수량은 0보다 커야 합니다.");
+        }
     }
 }
