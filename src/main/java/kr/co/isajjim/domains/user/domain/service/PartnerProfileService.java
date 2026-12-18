@@ -13,16 +13,24 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-
 @Service
 @RequiredArgsConstructor
 public class PartnerProfileService {
 
     private final PartnerProfileRepository partnerProfileRepository;
 
-    public PartnerProfile getById(Long partnerProfileId) {
-        return getOrThrow(partnerProfileId);
+    public PartnerProfile getForDecision(Long id) {
+        return partnerProfileRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new BaseException(ResponseCode.NOT_FOUND_PARTNER_PROFILE));
+    }
+
+    public PartnerProfile getEditableByUserId(Long userId) {
+        PartnerProfile profile = partnerProfileRepository.findByUserIdForUpdate(userId)
+                .orElseThrow(() -> new BaseException(ResponseCode.NOT_FOUND_PARTNER_PROFILE));
+        if (profile.getApprovalStatus() == ApprovalStatus.APPROVED) {
+            throw new BaseException(ResponseCode.FORBIDDEN);
+        }
+        return profile;
     }
 
     public PartnerProfile getByUserId(Long userId) {
@@ -36,11 +44,6 @@ public class PartnerProfileService {
 
     public Page<PartnerProfile> getList(ApprovalStatus approvalStatus, String keyword, Pageable pageable) {
         return partnerProfileRepository.search(approvalStatus, normalizeKeyword(keyword), pageable);
-    }
-
-    // 승인된 파트너 중 업체명/대표자명이 keyword와 일치하는 유저 ID 목록. 크레딧 거래내역을 업체명으로 검색할 때 사용.
-    public List<Long> findApprovedUserIdsByKeyword(String keyword) {
-        return partnerProfileRepository.findUserIdsByApprovalStatusAndKeyword(ApprovalStatus.APPROVED, keyword);
     }
 
     private String normalizeKeyword(String keyword) {
@@ -88,10 +91,5 @@ public class PartnerProfileService {
     @Transactional
     public void reject(PartnerProfile partnerProfile, String rejectionReason) {
         partnerProfile.reject(rejectionReason);
-    }
-
-    private PartnerProfile getOrThrow(Long id) {
-        return partnerProfileRepository.findById(id)
-                .orElseThrow(() -> new BaseException(ResponseCode.NOT_FOUND_PARTNER_PROFILE));
     }
 }

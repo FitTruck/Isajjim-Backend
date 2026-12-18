@@ -1,6 +1,5 @@
 package kr.co.isajjim.domains.user.application.usecase;
 
-import kr.co.isajjim.domains.user.application.mapper.UserMapper;
 import kr.co.isajjim.domains.user.application.response.UserResponse;
 import kr.co.isajjim.domains.user.domain.constant.Role;
 import kr.co.isajjim.domains.user.domain.service.UserService;
@@ -18,7 +17,6 @@ public class AdminUserUseCase {
     private final UserService userService;
 
     public Page<UserResponse> getList(Role role, String keyword, Pageable pageable) {
-        return userService.getList(role, keyword, pageable)
-                .map(UserMapper::fromUser);
+        return userService.getList(role, keyword, pageable);
     }
 }

@@ -10,6 +10,8 @@ import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.global.annotation.UseCase;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
+import kr.co.isajjim.infra.s3.domain.constant.S3Folder;
+import kr.co.isajjim.infra.s3.domain.service.S3Service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,7 @@ public class PartnerApplicationUseCase {
 
     private final PartnerProfileService partnerProfileService;
     private final UserService userService;
+    private final S3Service s3Service;
 
     public PartnerProfileResponse getMy(Long userId) {
         PartnerProfile partnerProfile = partnerProfileService.getByUserId(userId);
@@ -28,7 +31,8 @@ public class PartnerApplicationUseCase {
 
     @Transactional
     public PartnerProfileResponse apply(Long userId, PartnerApplicationRequest request) {
-        UserEntity user = userService.getUserById(userId);
+        s3Service.validateFileUrl(request.businessRegistrationImageUrl(), S3Folder.BUSINESS_REGISTRATION, userId);
+        UserEntity user = userService.getUserForUpdate(userId);
 
         if (partnerProfileService.existsByUserId(userId)) {
             throw new BaseException(ResponseCode.DUPLICATE_PARTNER_APPLICATION);
@@ -40,7 +44,10 @@ public class PartnerApplicationUseCase {
 
     @Transactional
     public PartnerProfileResponse update(Long userId, PartnerApplicationRequest request) {
-        PartnerProfile partnerProfile = partnerProfileService.getByUserId(userId);
+        PartnerProfile partnerProfile = partnerProfileService.getEditableByUserId(userId);
+        if (!request.businessRegistrationImageUrl().equals(partnerProfile.getBusinessRegistrationImageUrl())) {
+            s3Service.validateFileUrl(request.businessRegistrationImageUrl(), S3Folder.BUSINESS_REGISTRATION, userId);
+        }
         partnerProfileService.update(partnerProfile, request);
 
         return PartnerProfileMapper.fromPartnerProfile(partnerProfile);
@@ -48,7 +55,7 @@ public class PartnerApplicationUseCase {
 
     @Transactional
     public void cancel(Long userId) {
-        PartnerProfile partnerProfile = partnerProfileService.getByUserId(userId);
+        PartnerProfile partnerProfile = partnerProfileService.getEditableByUserId(userId);
         partnerProfileService.delete(partnerProfile);
     }
 }
