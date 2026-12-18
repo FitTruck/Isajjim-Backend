@@ -3,6 +3,7 @@ package kr.co.isajjim.domains.estimate.application.request;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import kr.co.isajjim.domains.estimate.domain.constant.*;
 
 public record LocationDetailRequest(
@@ -11,14 +12,14 @@ public record LocationDetailRequest(
                 description = "주소",
                 example = "강원특별자치도 춘천시 강원대학길 1"
         )
-        @NotBlank
+        @NotBlank @Size(max = 255)
         String address,
 
         @Schema(
                 description = "상세 주소",
                 example = "다온관(남) 901호"
         )
-        @NotBlank
+        @Size(max = 255)
         String detailAddress,
 
         @Schema(
