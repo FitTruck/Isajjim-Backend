@@ -13,6 +13,10 @@ import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
+    @Query("select new kr.co.isajjim.domains.user.persistence.repository.UserAccess(u.role, u.status) " +
+            "from UserEntity u where u.id = :id")
+    Optional<UserAccess> findAccessById(@Param("id") Long id);
+
     Optional<UserEntity> findBySocialProviderAndSocialId(SocialProvider socialProvider, String socialId);
 
     @Query("""

@@ -1,13 +1,16 @@
 package kr.co.isajjim.global.security.auth;
 
 import kr.co.isajjim.domains.user.domain.constant.Role;
+import kr.co.isajjim.domains.user.domain.constant.UserStatus;
 import kr.co.isajjim.global.security.dto.attribute.OAuth2Attributes;
-import org.springframework.lang.Nullable;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
+import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 
 import static kr.co.isajjim.global.common.Constants.DELIMITER;
@@ -16,10 +19,26 @@ public record CustomUserDetails(
         Long userId,
         Role role,
         Collection<? extends GrantedAuthority> authorities,
-        OAuth2Attributes oAuth2Attributes) implements UserDetails, OAuth2User {
+        OAuth2Attributes oAuth2Attributes,
+        String sessionId,
+        Instant expiresAt
+) implements UserDetails, OAuth2User {
 
     public CustomUserDetails(Long userId, Role role, Collection<? extends GrantedAuthority> authorities) {
-        this(userId, role, authorities, null);
+        this(userId, role, authorities, null, null, null);
+    }
+
+    public static CustomUserDetails from(Long id, Role role, UserStatus status, OAuth2Attributes attributes) {
+        String authority = status == UserStatus.ACTIVE ? role.getKey() : "PENDING_SIGNUP";
+        return new CustomUserDetails(id, role, List.of(new SimpleGrantedAuthority(authority)), attributes, null, null);
+    }
+
+    public boolean hasActiveRole() {
+        return authorities.stream().anyMatch(authority -> role.getKey().equals(authority.getAuthority()));
+    }
+
+    public CustomUserDetails withSession(String id, Instant expiration) {
+        return new CustomUserDetails(userId, role, authorities, null, id, expiration);
     }
 
     @Override
@@ -28,7 +47,7 @@ public record CustomUserDetails(
     }
 
     @Override
-    public @Nullable String getPassword() {
+    public String getPassword() {
         return null;
     }
 
@@ -39,12 +58,13 @@ public record CustomUserDetails(
 
     @Override
     public String getName() {
-        return oAuth2Attributes.getProvider() + DELIMITER + oAuth2Attributes.getProviderId();
+        return oAuth2Attributes == null ? getUsername()
+                : oAuth2Attributes.getProvider() + DELIMITER + oAuth2Attributes.getProviderId();
     }
 
     @Override
     public Map<String, Object> getAttributes() {
-        return oAuth2Attributes.getAttributes();
+        return oAuth2Attributes == null ? Map.of() : oAuth2Attributes.getAttributes();
     }
 
     public Long getUserId() {

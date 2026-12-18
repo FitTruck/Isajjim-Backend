@@ -6,7 +6,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.utils.ResponseUtil;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
@@ -16,7 +15,6 @@ import java.io.IOException;
 /**
  * AuthenticationException(인증 예외) 처리
  */
-@Slf4j
 @RequiredArgsConstructor
 @Component
 public class CustomAuthenticationEntryPoint implements AuthenticationEntryPoint {
@@ -29,9 +27,6 @@ public class CustomAuthenticationEntryPoint implements AuthenticationEntryPoint 
      */
     @Override
     public void commence(final HttpServletRequest request, final HttpServletResponse response, final AuthenticationException authException) throws IOException {
-        log.warn("Unauthorized request. Path: {}", request.getRequestURI());
-
-        log.debug("Authentication entry point exception details: ", authException);
         ResponseUtil.responseError(response, objectMapper, ResponseCode.UNAUTHORIZED);
     }
 }

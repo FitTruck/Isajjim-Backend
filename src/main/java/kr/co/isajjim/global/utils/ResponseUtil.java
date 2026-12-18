@@ -16,6 +16,6 @@ public class ResponseUtil {
         response.setStatus(responseCode.getStatus().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(CHARACTER_ENCODING);
-        response.getWriter().write(objectMapper.writeValueAsString(ApiResponse.ofFail(responseCode)));
+        objectMapper.writeValue(response.getOutputStream(), ApiResponse.ofFail(responseCode));
     }
 }
