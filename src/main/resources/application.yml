@@ -8,6 +8,9 @@ spring:
   profiles:
     active: local
   data:
+    web:
+      pageable:
+        max-page-size: 100
     redis:
       connect-timeout: 2s
       timeout: 2s
@@ -130,7 +133,7 @@ app:
     encryption-key: ${APP_ENCRYPTION_KEY}
 
 auth:
-  internal-token: ${AUTH_TOKEN}
+  internal-token: ${AUTH_TOKEN:}
 
 limits:
   sessions-per-user: ${LIMITS_SESSIONS_PER_USER:32}

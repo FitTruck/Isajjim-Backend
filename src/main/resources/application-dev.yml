@@ -1,11 +1,17 @@
 # application-dev.yml
 spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
   datasource:
     url: ${DEV_DB_URL}
     username: ${DEV_DB_USERNAME}
     password: ${DEV_DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
   data:
+    jpa:
+      repositories:
+        bootstrap-mode: deferred
     redis:
       host: ${DEV_REDIS_HOST}
       port: ${DEV_REDIS_PORT}
