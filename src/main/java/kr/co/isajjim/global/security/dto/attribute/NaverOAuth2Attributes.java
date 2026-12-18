@@ -7,7 +7,7 @@ import java.util.Map;
 public class NaverOAuth2Attributes extends OAuth2Attributes {
 
     public NaverOAuth2Attributes(final Map<String, Object> attributes, final String userNameAttributeKey) {
-        super((Map<String, Object>) attributes.get("response"), userNameAttributeKey);
+        super(objectMap(attributes.get("response")), userNameAttributeKey);
     }
 
     @Override
@@ -17,11 +17,11 @@ public class NaverOAuth2Attributes extends OAuth2Attributes {
 
     @Override
     public String getEmail() {
-        return String.valueOf(getAttributes().get("email"));
+        return text(getAttributes().get("email"), null);
     }
 
     @Override
     public String getName() {
-        return String.valueOf(getAttributes().get("name"));
+        return text(getAttributes().get("name"), "User");
     }
 }

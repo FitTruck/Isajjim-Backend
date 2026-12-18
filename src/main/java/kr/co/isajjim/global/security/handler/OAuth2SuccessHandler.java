@@ -43,8 +43,13 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
                     authentication,
                     request);
 
-            if (client != null && client.getRefreshToken() != null) {
-                userService.updateSocialRefreshToken(userId, client.getRefreshToken().getTokenValue());
+            try {
+                if (client != null && client.getRefreshToken() != null) {
+                    userService.updateSocialRefreshToken(userId, client.getRefreshToken().getTokenValue());
+                }
+            } finally {
+                oAuth2AuthorizedClientRepository.removeAuthorizedClient(
+                        oauthToken.getAuthorizedClientRegistrationId(), authentication, request, response);
             }
         }
 
