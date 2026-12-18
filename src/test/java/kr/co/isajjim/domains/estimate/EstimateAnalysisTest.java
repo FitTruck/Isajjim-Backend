@@ -1,6 +1,7 @@
 package kr.co.isajjim.domains.estimate;
 
 import kr.co.isajjim.domains.estimate.application.listener.EstimateEventListener;
+import kr.co.isajjim.domains.estimate.application.scheduler.AnalysisTimeoutScheduler;
 import kr.co.isajjim.domains.estimate.application.request.EstimateRequest;
 import kr.co.isajjim.domains.estimate.application.usecase.EstimateUseCase;
 import kr.co.isajjim.domains.estimate.domain.constant.AIStatus;
@@ -46,6 +47,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executors;
@@ -60,7 +62,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 @DataJpaTest(showSql = false)
 @Import({EstimateUseCase.class, EstimateService.class, EstimateAnalysisService.class, EstimateNotificationService.class,
         EstimateEventListener.class, FurnitureService.class, UserService.class, ImageService.class, AIService.class,
-        AsyncConfig.class, RestClientConfig.class})
+        AsyncConfig.class, RestClientConfig.class, AnalysisTimeoutScheduler.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ActiveProfiles("test")
 class EstimateAnalysisTest {
@@ -74,6 +76,7 @@ class EstimateAnalysisTest {
     @Autowired private EstimateRepository estimates;
     @Autowired private UserRepository users;
     @Autowired private TransactionTemplate tx;
+    @Autowired private AnalysisTimeoutScheduler timeouts;
     @MockitoBean private LlmProvider llm;
     @MockitoBean private S3Service s3;
     @MockitoBean private SseProvider sse;
@@ -207,6 +210,38 @@ class EstimateAnalysisTest {
         server.verify();
         assertThatThrownBy(() -> new AIService(builder.build(), analysis, "http://example.org", true, "secret"))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @DisplayName("제한 시간 안에 AI 결과가 오지 않으면 분석은 실패 처리되고, 늦게 온 결과는 무시된다.")
+    @Test
+    void analysesLeftWithoutAnAnswerFailAfterTheTimeoutAndLateResultsAreIgnored() {
+        Estimate dispatched = pending(1);
+        Long processing = dispatched.getId();
+        analysis.start(processing);
+        Long neverDispatched = pending(1).getId();
+        Estimate answered = pending(1);
+        analysis.start(answered.getId());
+        analysis.finish(answered.getId(), new AIAnalysisResponse(List.of(result(answered, 0)), null));
+        LocalDateTime now = LocalDateTime.now();
+
+        timeouts.expireStalled(now.plusMinutes(9));
+        assertThat(status(processing)).isEqualTo(AIStatus.PROCESSING);
+        assertThat(status(neverDispatched)).isEqualTo(AIStatus.PENDING);
+
+        timeouts.expireStalled(now.plusMinutes(11));
+        assertThat(status(processing)).isEqualTo(AIStatus.FAILED);
+        assertThat(status(neverDispatched)).isEqualTo(AIStatus.FAILED);
+        assertThat(status(answered.getId())).isEqualTo(AIStatus.COMPLETED);
+        verify(sse).complete(processing, "FAILED");
+        verify(sse).complete(neverDispatched, "FAILED");
+
+        // A result arriving after the deadline does not revive the estimate, and a second sweep is a no-op.
+        analysis.finish(processing, new AIAnalysisResponse(List.of(result(dispatched, 0)), null));
+        timeouts.expireStalled(now.plusMinutes(11));
+        assertThat(status(processing)).isEqualTo(AIStatus.FAILED);
+        assertThat(useCase.getDetailEstimates(processing, owner.getId()).images().get(0).furnitureList()).isEmpty();
+        verify(sse, times(1)).complete(processing, "FAILED");
+        verify(sse, never()).complete(processing, "COMPLETED");
     }
 
     private Estimate pending(int images) {

@@ -11,6 +11,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +27,13 @@ public interface EstimateRepository extends JpaRepository<Estimate, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from Estimate e where e.id = :id")
     Optional<Estimate> findByIdForUpdate(@Param("id") Long id);
+
+    @Query("select e.id from Estimate e where e.aiStatus in :statuses and e.createdDate < :cutoff order by e.id")
+    List<Long> findIdsByStatusCreatedBefore(
+            @Param("statuses") Collection<AIStatus> statuses,
+            @Param("cutoff") LocalDateTime cutoff,
+            Pageable pageable
+    );
 
     @EntityGraph(attributePaths = {"startLocation", "endLocation"})
     @Query("select e from Estimate e where e.id = :id")
