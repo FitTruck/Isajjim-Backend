@@ -10,8 +10,6 @@ import kr.co.isajjim.domains.estimate.persistence.entity.Estimate;
 import kr.co.isajjim.domains.estimate.persistence.entity.EstimateItem;
 import kr.co.isajjim.domains.estimate.persistence.repository.EstimateRepository;
 import kr.co.isajjim.domains.image.application.mapper.ImageMapper;
-import kr.co.isajjim.domains.image.application.response.ImageAnalysisDto;
-import kr.co.isajjim.domains.image.domain.service.ImageService;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
@@ -20,20 +18,23 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class EstimateService {
 
     private final EstimateRepository estimateRepository;
-    private final ImageService imageService;
     private final LlmProvider llmProvider;
 
+    public Estimate getForUpdate(Long estimateId) {
+        return estimateRepository.findByIdForUpdate(estimateId)
+                .orElseThrow(() -> new BaseException(ResponseCode.NOT_FOUND_ESTIMATE));
+    }
+
     public Estimate getEstimateById(Long estimateId) {
-        return getOrThrow(estimateId);
+        return getDetail(estimateId);
     }
 
     public List<Estimate> getEstimatesByUserId(Long userId) {
@@ -48,22 +49,11 @@ public class EstimateService {
         return (keyword == null || keyword.isBlank()) ? null : keyword.trim();
     }
 
-    public Long createEstimate(EstimateRequest request, UserEntity user) {
+    public Estimate createEstimate(EstimateRequest request, UserEntity user) {
         Estimate estimate = EstimateMapper.toEstimate(user);
         request.imageUrls().forEach(url -> estimate.addImage(ImageMapper.toImage(url)));
 
-        return estimateRepository.save(estimate).getId();
-    }
-
-    public List<ImageAnalysisDto> getImageDtos(Long estimateId) {
-        return imageService.getAllByEstimateId(estimateId).stream()
-                .map(img -> new ImageAnalysisDto(img.getId(), img.getImageUrl()))
-                .toList();
-    }
-
-    public boolean isAIProcessingCompleted(Long estimateId) {
-        Estimate estimate = getOrThrow(estimateId);
-        return estimate.getAiStatus() == AIStatus.COMPLETED;
+        return estimateRepository.save(estimate);
     }
 
     public void updateDefaultInfo(Estimate estimate, EstimateUpdateRequest request) {
@@ -81,12 +71,6 @@ public class EstimateService {
         });
     }
 
-    @Transactional
-    public void updateAIStatus(Long estimateId, AIStatus status) {
-        Estimate estimate = getOrThrow(estimateId);
-        estimate.updateAIStatus(status);
-    }
-
     public String generateChatSummary(String chatContent) {
         String prompt = String.format(
                 """
@@ -101,9 +85,8 @@ public class EstimateService {
         return llmProvider.llmCall(prompt);
     }
 
-    /* HELPER METHOD */
-    private Estimate getOrThrow(Long id) {
-        return estimateRepository.findById(id)
+    public Estimate getDetail(Long id) {
+        return estimateRepository.findDetailById(id)
                 .orElseThrow(() -> new BaseException(ResponseCode.NOT_FOUND_ESTIMATE));
     }
 }
