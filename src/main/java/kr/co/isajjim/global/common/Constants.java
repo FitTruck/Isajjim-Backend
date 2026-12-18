@@ -18,7 +18,6 @@ public abstract class Constants {
     public static final String[] WHITELIST = {
             "/ws/chat/**",
             "/api/v1/estimates/*/callback",
-            "/api/v1/auth/oauth/success",
             "/login/**",
             "/oauth2/**",
             "/*.css",

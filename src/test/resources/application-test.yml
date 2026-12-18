@@ -1,0 +1,74 @@
+server:
+  address: 127.0.0.1
+spring:
+  datasource:
+    url: jdbc:h2:mem:isajjim-test;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  data:
+    redis:
+      host: 127.0.0.1
+      port: ${ISAJJIM_REDIS_TEST_PORT:1}
+  security:
+    oauth2:
+      client:
+        registration:
+          kakao:
+            client-id: kakao-client
+            client-secret: unused
+            admin-key: unused
+          google:
+            client-id: google-client
+            client-secret: unused
+          naver:
+            client-id: naver-client
+            client-secret: unused
+oauth2:
+  client:
+    provider:
+      google:
+        secret: google-client
+        client-secret: unused
+      kakao:
+        secret: kakao-client
+swagger:
+  server-url: http://localhost:8080
+infra:
+  ai:
+    use-server: false
+    base-url: http://127.0.0.1:1
+  aws:
+    credentials:
+      access-key: unused
+      secret-key: unused
+    region:
+      static: ap-northeast-2
+    s3:
+      bucket: test-bucket
+  google:
+    gemini:
+      model: unused
+  toss:
+    client-key: unused
+    secret-key: unused
+    base-url: http://127.0.0.1:1
+    success-url: https://example.invalid/success
+    fail-url: https://example.invalid/fail
+auth:
+  internal-token: callback-test-only-for-local-spring-mockmvc
+jwt:
+  secret: test-only-key-for-jwt-tests-never-use-in-production
+  access-token:
+    expiration-time: 60000
+  refresh-token:
+    expiration-time: 3600000
+    reissue-limit-days: 1
+app:
+  security:
+    encryption-key: AAAAAAAAAAAAAAAAAAAAAA==
+logging:
+  level:
+    root: WARN
