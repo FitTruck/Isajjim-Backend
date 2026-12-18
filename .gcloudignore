@@ -1,0 +1,14 @@
+.git
+.github
+.idea
+.gradle
+build
+configs
+.env
+.env.*
+**/.env
+**/.env.*
+**/firebaseKey.json
+**/*.pem
+**/*.key
+**/*.p12
