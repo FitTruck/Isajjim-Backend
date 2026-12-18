@@ -17,7 +17,6 @@ public abstract class Constants {
     // whitelist
     public static final String[] WHITELIST = {
             "/ws/chat/**",
-            "/api/v1/estimates/*/callback",
             "/login/**",
             "/oauth2/**",
             "/*.css",

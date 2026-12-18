@@ -2,6 +2,7 @@ package kr.co.isajjim.domains.estimate.presentation.api;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -85,7 +86,10 @@ public interface EstimateApi {
             success = @ApiSuccessResponseExplanation(
                     responseClass = SseEmitter.class,
                     description = "조회 성공"
-            )
+            ),
+            errors = {
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.TOO_MANY_REQUESTS)
+            }
     )
     SseEmitter getEstimateSSE(
             @PathVariable Long estimateId,
@@ -142,13 +146,11 @@ public interface EstimateApi {
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails user
     );
 
-    @Operation(
-            summary = "(AI서버 전용) AI Callback API"
-    )
+    @Operation(summary = "(AI 서버 전용) 분석 결과 또는 오류 수신")
+    @Parameter(name = "X-Internal-Token", in = ParameterIn.HEADER, required = true)
     ResponseEntity<ApiResponse<Void>> aiCallback(
-//            @RequestHeader("X_INTERNAL_TOKEN") String token,
             @PathVariable Long estimateId,
-            @RequestBody AIAnalysisResponse request
+            @RequestBody @Valid AIAnalysisResponse request
     );
 
     @Operation(
