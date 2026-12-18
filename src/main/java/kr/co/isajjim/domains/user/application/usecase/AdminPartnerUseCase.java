@@ -38,7 +38,7 @@ public class AdminPartnerUseCase {
             throw new BaseException(ResponseCode.INVALID_APPROVAL_STATUS);
         }
 
-        PartnerProfile partnerProfile = partnerProfileService.getById(partnerProfileId);
+        PartnerProfile partnerProfile = partnerProfileService.getForDecision(partnerProfileId);
 
         if (request.approvalStatus() == ApprovalStatus.APPROVED) {
             partnerProfileService.approve(partnerProfile);
@@ -48,6 +48,7 @@ public class AdminPartnerUseCase {
                 throw new BaseException(ResponseCode.REQUIRED_REJECTION_REASON);
             }
             partnerProfileService.reject(partnerProfile, request.rejectionReason());
+            revokePartnerRole(partnerProfile);
         }
 
         eventPublisher.publishEvent(new PartnerApprovalDecidedEvent(
@@ -61,10 +62,14 @@ public class AdminPartnerUseCase {
 
     @Transactional
     public void delete(Long partnerProfileId) {
-        PartnerProfile partnerProfile = partnerProfileService.getById(partnerProfileId);
-        if (partnerProfile.getApprovalStatus() == ApprovalStatus.APPROVED) {
-            userService.updateRole(partnerProfile.getUser(), Role.USER);
-        }
+        PartnerProfile partnerProfile = partnerProfileService.getForDecision(partnerProfileId);
+        revokePartnerRole(partnerProfile);
         partnerProfileService.delete(partnerProfile);
+    }
+
+    private void revokePartnerRole(PartnerProfile profile) {
+        if (profile.getUser().getRole() == Role.PARTNER) {
+            userService.updateRole(profile.getUser(), Role.USER);
+        }
     }
 }

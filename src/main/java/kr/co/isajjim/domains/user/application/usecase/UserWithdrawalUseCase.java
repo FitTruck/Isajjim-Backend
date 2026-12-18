@@ -1,18 +1,19 @@
 package kr.co.isajjim.domains.user.application.usecase;
 
+import kr.co.isajjim.domains.chat.domain.service.DeviceTokenService;
 import kr.co.isajjim.domains.refreshtoken.domain.service.RefreshTokenService;
 import kr.co.isajjim.domains.user.domain.service.UserService;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.global.annotation.UseCase;
-import kr.co.isajjim.global.security.constant.SocialProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
@@ -23,37 +24,34 @@ import org.springframework.web.client.RestTemplate;
 public class UserWithdrawalUseCase {
 
     private final UserService userService;
+    private final TransactionTemplate transactions;
     private final RestTemplate restTemplate;
     private final RefreshTokenService refreshTokenService;
+    private final DeviceTokenService deviceTokenService;
 
     @Value("${spring.security.oauth2.client.registration.kakao.admin-key:}")
     private String kakaoAdminKey;
 
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void withdraw(Long userId) {
-        UserEntity user = userService.getUserById(userId);
-
-        SocialProvider provider = user.getSocialProvider();
-        String socialId = user.getSocialId();
-
-        log.info("Processing withdrawal for user: {} (Provider: {})", userId, provider);
-
-        switch (provider) {
-            case KAKAO:
-                unlinkKakao(socialId);
-                break;
-            case GOOGLE:
-                revokeGoogle(user.getSocialRefreshToken());
-                break;
-            default:
-                log.warn("Unknown provider for withdrawal: {}", provider);
+        UserEntity deleted = transactions.execute(status -> {
+            UserEntity user = userService.getUserForUpdate(userId);
+            deviceTokenService.unregisterAll(userId);
+            userService.deleteUser(user);
+            // FK 제약 검사 후 세션을 폐기한다. Redis가 실패하면 삭제도 롤백한다.
+            refreshTokenService.deleteAllRefreshToken(userId);
+            return user;
+        });
+        if (deleted == null) {
+            throw new IllegalStateException("탈퇴 결과가 없습니다.");
         }
 
-        // 명시적으로 삭제
-        refreshTokenService.deleteAllRefreshToken(userId);
-
-        userService.deleteUser(user);
-        log.info("User {} deleted.", userId);
+        // 소셜 연결은 삭제 커밋 후에만 해제한다. 원격 API 대기 중에는 DB 연결을 점유하지 않는다.
+        switch (deleted.getSocialProvider()) {
+            case KAKAO -> unlinkKakao(deleted.getSocialId());
+            case GOOGLE -> revokeGoogle(deleted.getSocialRefreshToken());
+            case NAVER -> log.debug("네이버 계정 탈퇴 처리 완료");
+        }
     }
 
     private void unlinkKakao(String socialId) {
@@ -75,9 +73,9 @@ public class UserWithdrawalUseCase {
             HttpEntity<MultiValueMap<String, String>> entity = new HttpEntity<>(body, headers);
             // 응답 본문 무시
             restTemplate.postForLocation(url, entity);
-            log.info("Kakao unlink success for socialId: {}", socialId);
+            log.info("Kakao unlink success.");
         } catch (Exception e) {
-            log.error("Failed to unlink Kakao user: {}", socialId, e);
+            log.warn("Kakao unlink failed. error={}", e.getClass().getSimpleName());
             // 연결 끊기에 실패하더라도 DB 삭제는 진행 (유저의 탈퇴 의도 존중)
         }
     }
@@ -89,11 +87,12 @@ public class UserWithdrawalUseCase {
         }
 
         try {
-            String url = "https://oauth2.googleapis.com/revoke?token=" + refreshToken;
-            restTemplate.postForLocation(url, null);
+            MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+            form.add("token", refreshToken);
+            restTemplate.postForLocation("https://oauth2.googleapis.com/revoke", form);
             log.info("Google revoke success.");
         } catch (Exception e) {
-            log.error("Failed to revoke Google token", e);
+            log.warn("Google revocation failed. error={}", e.getClass().getSimpleName());
         }
     }
 }

@@ -8,11 +8,13 @@ import kr.co.isajjim.global.base.entity.BaseEntity;
 import kr.co.isajjim.global.security.constant.SocialProvider;
 import kr.co.isajjim.global.utils.DatabaseEncryptionConverter;
 import lombok.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.util.ArrayList;
 import java.util.List;
 
 @Entity
+@DynamicUpdate
 @Getter
 @Table(
         name = "users",
@@ -45,6 +47,7 @@ public class UserEntity extends BaseEntity {
     private String socialId;
 
     @Convert(converter = DatabaseEncryptionConverter.class)
+    @Column(columnDefinition = "TEXT")
     private String socialRefreshToken;
 
     @Enumerated(EnumType.STRING)
@@ -55,6 +58,7 @@ public class UserEntity extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private UserStatus status;
 
+    @Builder.Default
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Estimate> estimates = new ArrayList<>();
 

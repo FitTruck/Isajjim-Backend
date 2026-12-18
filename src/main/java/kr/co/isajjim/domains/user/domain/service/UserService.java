@@ -1,10 +1,12 @@
 package kr.co.isajjim.domains.user.domain.service;
 
+import kr.co.isajjim.domains.user.application.dto.response.UserInfoResponse;
+import kr.co.isajjim.domains.user.application.response.UserResponse;
 import kr.co.isajjim.domains.user.domain.constant.UserStatus;
 import kr.co.isajjim.domains.user.domain.constant.Role;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
-import kr.co.isajjim.domains.user.persistence.repository.UserProfile;
 import kr.co.isajjim.domains.user.persistence.repository.UserRepository;
+import kr.co.isajjim.domains.user.persistence.repository.UserProfile;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
 import kr.co.isajjim.global.security.constant.SocialProvider;
@@ -13,11 +15,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -29,8 +26,9 @@ public class UserService {
         return userRepository.findDisplayName(id).orElse("이삿찜");
     }
 
-    public UserEntity getUserById(Long userId) {
-        return getOrThrow(userId);
+    public UserInfoResponse getMyInfo(Long userId) {
+        return userRepository.findInfoById(userId)
+                .orElseThrow(() -> new BaseException(ResponseCode.NOT_FOUND_USER));
     }
 
     // 인증을 마친 사용자의 ID만 연결하는 신규 견적과 결제 주문에 사용한다.
@@ -38,17 +36,17 @@ public class UserService {
         return userRepository.getReferenceById(userId);
     }
 
-    public Page<UserEntity> getList(Role role, String keyword, Pageable pageable) {
+    public UserEntity getUserForUpdate(Long userId) {
+        return userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new BaseException(ResponseCode.NOT_FOUND_USER));
+    }
+
+    public Page<UserResponse> getList(Role role, String keyword, Pageable pageable) {
         return userRepository.search(role, normalizeKeyword(keyword), pageable);
     }
 
     private String normalizeKeyword(String keyword) {
         return (keyword == null || keyword.isBlank()) ? null : keyword.trim();
-    }
-
-    public UserEntity getUserForUpdate(Long userId) {
-        return userRepository.findByIdForUpdate(userId)
-                .orElseThrow(() -> new BaseException(ResponseCode.NOT_FOUND_USER));
     }
 
     public UserProfile lockChatParticipants(Long myId, Long targetId) {
@@ -59,24 +57,14 @@ public class UserService {
         return users.get(0).id().equals(targetId) ? users.get(0) : users.get(1);
     }
 
-    public Map<Long, UserEntity> getUserMapByIds(List<Long> userIds) {
-        return userRepository.findAllById(userIds).stream()
-                .collect(Collectors.toMap(UserEntity::getId, u -> u));
-    }
-
     @Transactional
     public void updateSocialRefreshToken(Long userId, String token) {
         UserEntity user = getOrThrow(userId);
         user.updateSocialRefreshToken(token);
-        userRepository.save(user); // Force update to ensure persistence
     }
 
     public void updateRole(UserEntity user, Role role) {
         user.updateRole(role);
-    }
-
-    public Optional<UserEntity> findBySocialProviderAndSocialId(SocialProvider provider, String socialId) {
-        return userRepository.findBySocialProviderAndSocialId(provider, socialId);
     }
 
     @Transactional
@@ -122,6 +110,7 @@ public class UserService {
 
     public void deleteUser(UserEntity user) {
         userRepository.delete(user);
+        userRepository.flush();
     }
 
     /* HELPER METHOD */
