@@ -6,10 +6,12 @@ import kr.co.isajjim.domains.user.domain.constant.Role;
 import kr.co.isajjim.domains.user.domain.service.UserService;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.global.annotation.UseCase;
+import kr.co.isajjim.infra.s3.domain.constant.S3Folder;
 import kr.co.isajjim.infra.s3.domain.service.S3Service;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @UseCase
@@ -46,14 +48,17 @@ public class UserUseCase {
         userService.updateName(userId, name);
     }
 
+    @Transactional
     public void updateProfileImage(Long userId, String imageUrl) {
+        s3Service.validateFileUrl(imageUrl, S3Folder.PROFILE, userId);
         userService.updateProfileImage(userId, imageUrl);
     }
 
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void deleteProfileImage(Long userId) {
         String imageUrl = userService.deleteProfileImage(userId);
         if (imageUrl != null) {
-            s3Service.deleteObjectByUrl(imageUrl);
+            s3Service.deleteProfileImage(userId, imageUrl);
         }
     }
 }
