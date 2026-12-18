@@ -85,5 +85,6 @@ public interface UserApi {
             )
     )
     ResponseEntity<ApiResponse<Void>> unregisterDeviceToken(
-            @RequestBody @Valid DeviceTokenRequest request);
+            @RequestBody @Valid DeviceTokenRequest request,
+            @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails user);
 }

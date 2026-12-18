@@ -21,6 +21,9 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
             "from UserEntity u where u.id = :id")
     Optional<UserAccess> findAccessById(@Param("id") Long id);
 
+    @Query("select u.name from UserEntity u where u.id = :id")
+    Optional<String> findDisplayName(@Param("id") Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select new kr.co.isajjim.domains.user.persistence.repository.UserProfile(u.id, u.name, u.profileImageUrl)

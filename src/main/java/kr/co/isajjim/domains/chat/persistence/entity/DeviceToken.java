@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Getter
-@Table(name = "device_token")
+@Table(name = "device_token", indexes = @Index(name = "idx_device_token_user", columnList = "user_id, device_token_id"))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class DeviceToken extends BaseEntity {
 
@@ -28,6 +28,11 @@ public class DeviceToken extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private DeviceType deviceType;
+
+    public void reassign(Long userId, DeviceType deviceType) {
+        this.userId = userId;
+        this.deviceType = deviceType;
+    }
 
     @Builder
     private DeviceToken(Long userId, String token, DeviceType deviceType) {
