@@ -9,6 +9,7 @@ import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.global.base.entity.BaseEntity;
 import kr.co.isajjim.global.exception.BaseException;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -34,11 +35,11 @@ public class Estimate extends BaseEntity {
     @JoinColumn(name = "user_id", nullable = false)
     private UserEntity user;
 
-    @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "start_location_id")
     private LocationDetail startLocation;
 
-    @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "end_location_id")
     private LocationDetail endLocation;
 
@@ -49,10 +50,12 @@ public class Estimate extends BaseEntity {
     private AIStatus aiStatus = AIStatus.PENDING;
 
     @Builder.Default
+    @BatchSize(size = 64)
     @OneToMany(mappedBy = "estimate", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Image> images = new ArrayList<>();
 
     @Builder.Default
+    @BatchSize(size = 64)
     @OneToMany(mappedBy = "estimate", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<EstimateItem> estimateItems = new ArrayList<>();
 

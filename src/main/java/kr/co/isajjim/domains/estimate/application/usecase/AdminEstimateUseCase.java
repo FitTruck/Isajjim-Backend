@@ -20,12 +20,11 @@ public class AdminEstimateUseCase {
     private final EstimateService estimateService;
 
     public Page<AdminEstimateResponse> getList(AIStatus status, String keyword, Pageable pageable) {
-        return estimateService.getList(status, keyword, pageable)
-                .map(EstimateMapper::fromEstimateForAdmin);
+        return estimateService.getList(status, keyword, pageable);
     }
 
     public EstimateDetailResponse getDetail(Long estimateId) {
-        Estimate estimate = estimateService.getEstimateById(estimateId);
+        Estimate estimate = estimateService.getDetail(estimateId);
         return EstimateMapper.fromEstimate(estimate);
     }
 }
