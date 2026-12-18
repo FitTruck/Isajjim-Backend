@@ -102,9 +102,10 @@ public class UserController implements UserApi {
     @Override
     @DeleteMapping("/device-token")
     public ResponseEntity<ApiResponse<Void>> unregisterDeviceToken(
-            @RequestBody @Valid DeviceTokenRequest request
+            @RequestBody @Valid DeviceTokenRequest request,
+            @AuthenticationPrincipal CustomUserDetails user
     ) {
-        deviceTokenUseCase.unregisterDeviceToken(request);
+        deviceTokenUseCase.unregisterDeviceToken(user.getUserId(), request);
         return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK));
     }
 }

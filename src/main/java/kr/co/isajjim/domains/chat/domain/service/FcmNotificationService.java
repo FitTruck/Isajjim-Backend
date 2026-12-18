@@ -1,13 +1,14 @@
 package kr.co.isajjim.domains.chat.domain.service;
 
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.*;
 import kr.co.isajjim.domains.chat.application.dto.response.ChatMessageResponse;
 import kr.co.isajjim.domains.chat.domain.constant.MessageType;
-import kr.co.isajjim.domains.chat.persistence.entity.DeviceToken;
 import kr.co.isajjim.domains.chat.persistence.repository.DeviceTokenRepository;
 import kr.co.isajjim.domains.user.domain.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -19,47 +20,62 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class FcmNotificationService {
 
+    private static final int MAX_BATCH = 500;
+    private final FirebaseApp firebaseApp;
     private final DeviceTokenRepository deviceTokenRepository;
     private final DeviceTokenService deviceTokenService;
     private final UserService userService;
 
     public void sendMessageNotification(Long recipientId, ChatMessageResponse message) {
-        String senderName = userService.getUserById(message.senderId()).getName();
         String body = message.type() == MessageType.IMAGE ? MessageType.IMAGE.label : message.content();
-
-        sendNotification(recipientId, senderName, body, Map.of("roomId", String.valueOf(message.roomId())));
+        if (body.codePointCount(0, body.length()) > 200) {
+            body = body.substring(0, body.offsetByCodePoints(0, 200)) + "…";
+        }
+        sendNotification(recipientId, userService.getDisplayName(message.senderId()), body,
+                Map.of("roomId", String.valueOf(message.roomId())));
     }
 
     public void sendNotification(Long recipientId, String title, String body, Map<String, String> data) {
-        List<DeviceToken> deviceTokens = deviceTokenRepository.findAllByUserId(recipientId);
-        if (deviceTokens.isEmpty()) return;
+        long lastId = 0L;
+        while (true) {
+            var devices = deviceTokenRepository.findByUserIdAndIdGreaterThanOrderById(
+                    recipientId, lastId, Limit.of(MAX_BATCH));
+            if (devices.isEmpty()) {
+                return;
+            }
+            List<String> tokens = devices.stream().map(device -> device.getToken()).toList();
+            sendBatch(recipientId, title, body, data, tokens);
+            if (devices.size() < MAX_BATCH) {
+                return;
+            }
+            lastId = devices.get(devices.size() - 1).getId();
+        }
+    }
 
-        List<String> tokens = deviceTokens.stream().map(DeviceToken::getToken).toList();
-
-        MulticastMessage fcmMessage = MulticastMessage.builder()
+    // 기존 앱의 등록 토큰은 Firebase Installation ID와 호환되지 않는다.
+    @SuppressWarnings("deprecation")
+    private void sendBatch(Long recipientId, String title, String body, Map<String, String> data, List<String> tokens) {
+        MulticastMessage message = MulticastMessage.builder()
                 .addAllTokens(tokens)
-                .setNotification(Notification.builder()
-                        .setTitle(title)
-                        .setBody(body)
-                        .build())
+                .setNotification(Notification.builder().setTitle(title).setBody(body).build())
                 .putAllData(data)
                 .build();
-
         try {
-            BatchResponse response = FirebaseMessaging.getInstance().sendEachForMulticast(fcmMessage);
+            BatchResponse response = FirebaseMessaging.getInstance(firebaseApp).sendEachForMulticast(message);
             if (response.getFailureCount() > 0) {
-                List<String> failedTokens = new ArrayList<>();
+                List<String> invalid = new ArrayList<>();
                 List<SendResponse> responses = response.getResponses();
                 for (int i = 0; i < responses.size(); i++) {
-                    if (!responses.get(i).isSuccessful()) {
-                        log.warn("FCM 전송 실패 - token: {}", tokens.get(i));
-                        failedTokens.add(tokens.get(i));
+                    FirebaseMessagingException failure = responses.get(i).getException();
+                    if (failure != null && failure.getMessagingErrorCode() == MessagingErrorCode.UNREGISTERED) {
+                        invalid.add(tokens.get(i));
                     }
                 }
-                deviceTokenService.deleteInvalidTokens(failedTokens);
+                deviceTokenService.deleteInvalidTokens(recipientId, invalid);
+                log.warn("FCM 전송 실패 {}건, 등록 해제 {}건", response.getFailureCount(), invalid.size());
             }
         } catch (FirebaseMessagingException e) {
-            log.error("FCM 전송 실패 - recipientId: {}", recipientId, e);
+            log.warn("FCM 전송 실패. code={}", e.getMessagingErrorCode());
         }
     }
 }

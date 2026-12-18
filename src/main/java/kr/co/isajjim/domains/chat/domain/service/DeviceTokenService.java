@@ -3,12 +3,13 @@ package kr.co.isajjim.domains.chat.domain.service;
 import kr.co.isajjim.domains.chat.domain.constant.DeviceType;
 import kr.co.isajjim.domains.chat.persistence.entity.DeviceToken;
 import kr.co.isajjim.domains.chat.persistence.repository.DeviceTokenRepository;
+import kr.co.isajjim.global.common.ResponseCode;
+import kr.co.isajjim.global.exception.BaseException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -18,30 +19,28 @@ public class DeviceTokenService {
 
     @Transactional
     public void registerDeviceToken(DeviceToken deviceToken) {
-        Optional<DeviceToken> existing = deviceTokenRepository.findByTokenAndDeviceType(
-                deviceToken.getToken(), deviceToken.getDeviceType());
-        if (existing.isPresent()) {
-            if (!existing.get().getUserId().equals(deviceToken.getUserId())) {
-                deviceTokenRepository.delete(existing.get());
-                deviceTokenRepository.flush();
-                deviceTokenRepository.save(deviceToken);
+        deviceTokenRepository.findByToken(deviceToken.getToken()).ifPresentOrElse(existing -> {
+            if (!existing.getToken().equals(deviceToken.getToken())) {
+                throw new BaseException(ResponseCode.INVALID_METHOD_ARGUMENT);
             }
-            // 동일 유저의 동일 토큰이면 그대로 유지
-            return;
-        }
-        deviceTokenRepository.save(deviceToken);
+            existing.reassign(deviceToken.getUserId(), deviceToken.getDeviceType());
+        }, () -> deviceTokenRepository.save(deviceToken));
     }
 
     @Transactional
-    public void unregisterDeviceToken(String token, DeviceType deviceType) {
-        deviceTokenRepository.deleteByTokenAndDeviceType(token, deviceType);
-
+    public void unregisterDeviceToken(Long userId, String token, DeviceType deviceType) {
+        deviceTokenRepository.deleteToken(userId, token, deviceType);
     }
 
     @Transactional
-    public void deleteInvalidTokens(List<String> tokens) {
+    public void unregisterAll(Long userId) {
+        deviceTokenRepository.deleteTokensFor(userId);
+    }
+
+    @Transactional
+    public void deleteInvalidTokens(Long userId, List<String> tokens) {
         if (!tokens.isEmpty()) {
-            deviceTokenRepository.deleteAllByTokenIn(tokens);
+            deviceTokenRepository.deleteInvalid(userId, tokens);
         }
     }
 }

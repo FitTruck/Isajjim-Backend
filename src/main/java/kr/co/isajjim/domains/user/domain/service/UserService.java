@@ -25,6 +25,10 @@ public class UserService {
 
     private final UserRepository userRepository;
 
+    public String getDisplayName(Long id) {
+        return userRepository.findDisplayName(id).orElse("이삿찜");
+    }
+
     public UserEntity getUserById(Long userId) {
         return getOrThrow(userId);
     }
