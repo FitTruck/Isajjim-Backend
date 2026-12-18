@@ -1,0 +1,7 @@
+version,run,spring_startup_seconds,post_gc_heap_kib,rss_kib
+before,1,6.074,55425,431840
+before,2,8.359,54924,425408
+before,3,8.195,55299,443472
+after,1,7.587,52343,438192
+after,2,7.285,52680,402640
+after,3,7.822,52449,517376
