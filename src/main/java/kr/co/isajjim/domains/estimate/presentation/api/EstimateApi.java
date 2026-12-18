@@ -35,7 +35,10 @@ public interface EstimateApi {
             success = @ApiSuccessResponseExplanation(
                     responseClass = EstimateResponse.class,
                     description = "생성 성공"
-            )
+            ),
+            errors = {
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.TOO_MANY_REQUESTS)
+            }
     )
     ResponseEntity<ApiResponse<EstimateResponse>> createEstimate(
             @RequestBody @Valid EstimateRequest request,
@@ -160,6 +163,7 @@ public interface EstimateApi {
             }
     )
     ResponseEntity<ApiResponse<EstimateChatSummaryResponse>> chatSummary(
-            @RequestBody String chatContent
+            @RequestBody String chatContent,
+            @AuthenticationPrincipal CustomUserDetails user
     );
 }

@@ -12,6 +12,7 @@ import kr.co.isajjim.domains.estimate.presentation.api.EstimateApi;
 import kr.co.isajjim.global.common.ApiResponse;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
+import kr.co.isajjim.global.security.ResourceRateLimiter;
 import kr.co.isajjim.global.security.auth.CustomUserDetails;
 import kr.co.isajjim.infra.ai.application.dto.AIAnalysisResponse;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,7 @@ public class EstimateController implements EstimateApi {
     private String internalToken;
 
     private final EstimateUseCase estimateUseCase;
+    private final ResourceRateLimiter limits;
 
     @Override
     @PostMapping
@@ -38,6 +40,7 @@ public class EstimateController implements EstimateApi {
             @RequestBody @Valid EstimateRequest request,
             @AuthenticationPrincipal CustomUserDetails user
     ) {
+        limits.analyze(user.getUserId(), request.imageUrls().size());
         Long savedId = estimateUseCase.createAndAnalyze(request, user.getUserId());
         return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK, EstimateResponse.from(savedId)));
     }
@@ -120,8 +123,10 @@ public class EstimateController implements EstimateApi {
     @Override
     @PostMapping("/chat-summary")
     public ResponseEntity<ApiResponse<EstimateChatSummaryResponse>> chatSummary(
-            @RequestBody String chatContent
+            @RequestBody String chatContent,
+            @AuthenticationPrincipal CustomUserDetails user
     ) {
+        limits.summarize(user.getUserId());
         EstimateChatSummaryResponse response = estimateUseCase.generateChatSummary(chatContent);
         return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK, response));
     }
