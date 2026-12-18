@@ -1,6 +1,6 @@
 package kr.co.isajjim.infra.toss.domain.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
 import kr.co.isajjim.infra.toss.application.dto.TossCancelRequest;
