@@ -39,7 +39,7 @@ public class AuthController implements AuthApi {
     @GetMapping("/agree-terms")
     public ResponseEntity<ApiResponse<Boolean>> getTermsAgreed(
             @AuthenticationPrincipal CustomUserDetails user) {
-        boolean agreed = oAuth2UseCase.getTermsAgreed(user.getUserId());
+        boolean agreed = user.hasActiveRole();
         return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK, agreed));
     }
 
@@ -55,10 +55,9 @@ public class AuthController implements AuthApi {
     @Override
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logOut(
-            @RequestParam(required = false) String refreshToken,
             @AuthenticationPrincipal CustomUserDetails user
     ) {
-        oAuth2UseCase.logOut(user.getUserId(), refreshToken);
+        oAuth2UseCase.logOut(user);
         return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK));
     }
 }
