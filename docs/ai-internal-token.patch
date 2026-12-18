@@ -1,0 +1,149 @@
+--- a/api/services/callback.py
++++ b/api/services/callback.py
+@@ -5,6 +5,8 @@
+ """
+
+ import logging
++import os
++import re
+ from typing import Any, Dict, Optional
+
+ import aiohttp
+@@ -35,7 +37,15 @@
+         True if callback succeeded, False otherwise
+     """
+     # Build callback URL
+-    callback_url = CALLBACK_URL_TEMPLATE.replace("{estimateId}", str(estimate_id))
++    token = os.getenv("AUTH_TOKEN", "")
++    template = os.getenv("CALLBACK_URL_TEMPLATE", CALLBACK_URL_TEMPLATE)
++    if not re.fullmatch(r"[A-Za-z0-9_+/=-]{32,256}", token):
++        logger.error("A valid AUTH_TOKEN is required for callbacks")
++        return False
++    if not template.startswith("https://") or "{estimateId}" not in template:
++        logger.error("A valid HTTPS callback template is required")
++        return False
++    callback_url = template.replace("{estimateId}", str(estimate_id))
+
+     # Build payload
+     if error:
+@@ -55,7 +65,11 @@
+                 async with session.post(
+                     callback_url,
+                     json=payload,
+-                    headers={"Content-Type": "application/json"},
++                    headers={
++                        "Content-Type": "application/json",
++                        "X-Internal-Token": token,
++                    },
++                    allow_redirects=False,
+                 ) as response:
+                     if response.status >= 200 and response.status < 300:
+                         logger.info(
+--- a/api/routes/furniture.py
++++ b/api/routes/furniture.py
+@@ -6,6 +6,8 @@
+
+ import logging
+ import os
++import re
++import secrets
+ import io
+ import base64
+ import time
+@@ -13,7 +15,7 @@
+ from typing import Optional
+
+ from PIL import Image
+-from fastapi import APIRouter, BackgroundTasks
++from fastapi import APIRouter, BackgroundTasks, Header, HTTPException
+ from fastapi.responses import JSONResponse
+
+ from api.models import (
+@@ -202,7 +204,8 @@
+ @router.post("/analyze-furniture")
+ async def analyze_furniture(
+     request: AnalyzeFurnitureRequest,
+-    background_tasks: BackgroundTasks
++    background_tasks: BackgroundTasks,
++    x_internal_token: Optional[list[str]] = Header(default=None),
+ ):
+     """
+     Firebase Storage image URLs to analyze furniture (TDD Section 4.1).
+@@ -224,6 +227,15 @@
+         POST https://api.isajjim.kro.kr/api/v1/estimates/{estimateId}/callback
+         Body: {"results": [...]} or {"error": "..."}
+     """
++    expected = os.getenv("AUTH_TOKEN", "")
++    if (
++        not re.fullmatch(r"[A-Za-z0-9_+/=-]{32,256}", expected)
++        or not x_internal_token
++        or len(x_internal_token) != 1
++        or not secrets.compare_digest(x_internal_token[0].encode(), expected.encode())
++    ):
++        raise HTTPException(status_code=401, detail="Invalid internal credentials")
++
+     try:
+         # Validate image URL count
+         if len(request.image_urls) < 1:
+--- a/tests/test_api_routes_furniture.py
++++ b/tests/test_api_routes_furniture.py
+@@ -38,6 +38,24 @@
+
+ class TestAnalyzeFurnitureEndpoint:
+     """POST /analyze-furniture 테스트"""
++
++    @pytest.fixture(autouse=True)
++    def secure_analysis(self, client, monkeypatch):
++        token = "local-test-only-" * 3
++        monkeypatch.setenv("AUTH_TOKEN", token)
++        client.headers["X-Internal-Token"] = token
++        with patch("api.routes.furniture.process_furniture_analysis_background", new_callable=AsyncMock):
++            yield
++
++    def test_internal_credentials_required(self, client):
++        body = {"estimate_id": 123, "image_urls": [{"id": 1, "url": "https://example.org/1.jpg"}]}
++        token = client.headers.pop("X-Internal-Token")
++        assert client.post("/analyze-furniture", json=body).status_code == 401
++        for headers in (
++            [("X-Internal-Token", "wrong")],
++            [("X-Internal-Token", token), ("X-Internal-Token", token)],
++        ):
++            assert client.post("/analyze-furniture", headers=headers, json=body).status_code == 401
+
+     def test_analyze_furniture_success(self, client):
+         """정상 요청 처리"""
+--- a/tests/test_callback_service.py
++++ b/tests/test_callback_service.py
+@@ -9,6 +9,23 @@
+ import aiohttp
+
+ from api.services.callback import send_callback
++
++
++@pytest.fixture(autouse=True)
++def callback_credentials(monkeypatch):
++    monkeypatch.setenv("AUTH_TOKEN", "local-test-only-" * 3)
++    monkeypatch.delenv("CALLBACK_URL_TEMPLATE", raising=False)
++
++
++@pytest.mark.asyncio
++async def test_never_sends_to_plaintext_or_without_secret(monkeypatch):
++    with patch("api.services.callback.aiohttp.ClientSession") as session:
++        monkeypatch.setenv("CALLBACK_URL_TEMPLATE", "http://example.org/{estimateId}")
++        assert await send_callback(123, error="test") is False
++        monkeypatch.delenv("CALLBACK_URL_TEMPLATE")
++        monkeypatch.delenv("AUTH_TOKEN")
++        assert await send_callback(123, error="test") is False
++        session.assert_not_called()
+
+
+ class TestSendCallback:
+@@ -175,6 +192,8 @@
+
+         call_args = mock_session.post.call_args
+         assert call_args[1]["headers"]["Content-Type"] == "application/json"
++        assert call_args[1]["headers"]["X-Internal-Token"] == "local-test-only-" * 3
++        assert call_args[1]["allow_redirects"] is False
+
+     @pytest.mark.asyncio
+     async def test_send_callback_status_codes_success_range(self):
