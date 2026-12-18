@@ -15,6 +15,8 @@ import kr.co.isajjim.domains.user.domain.service.UserService;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.global.annotation.UseCase;
 import kr.co.isajjim.infra.ai.application.dto.AIAnalysisResponse;
+import kr.co.isajjim.infra.s3.domain.constant.S3Folder;
+import kr.co.isajjim.infra.s3.domain.service.S3Service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,9 +34,11 @@ public class EstimateUseCase {
     private final EstimateNotificationService notificationService;
     private final ApplicationEventPublisher eventPublisher;
     private final UserService userService;
+    private final S3Service s3Service;
 
     @Transactional
     public Long createAndAnalyze(EstimateRequest request, Long userId) {
+        request.imageUrls().forEach(url -> s3Service.validateFileUrl(url, S3Folder.ROOM, userId));
         UserEntity user = userService.getUserById(userId);
         Long estimateId = estimateService.createEstimate(request, user);
 

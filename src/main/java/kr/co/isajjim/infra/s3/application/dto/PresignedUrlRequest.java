@@ -23,8 +23,5 @@ public record PresignedUrlRequest(
             @NotBlank(message = "파일 이름은 비어있을 수 없습니다.")
             @Size(max = 100, message = "파일 이름은 100자 이하여야 합니다.")
             String> fileNames
-
-            //todo fileSize 검증 로직 추가
-//            Long fileSize
 ) {
 }

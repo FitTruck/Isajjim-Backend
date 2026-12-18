@@ -28,7 +28,7 @@ public interface EstimateApi {
 
     @Operation(
             summary = "견적서 생성(이미지 업로드)",
-            description = "사용자에게 이미지 파일 목록을 받아 Firebase Storage에 업로드한 후, 접근 가능한 이미지 URL 목록을 서버에 전송합니다.<br>" +
+            description = "ROOM 폴더에 업로드한 본인의 S3 파일 URL을 1~20개 전송합니다.<br>" +
                     "전송이 완료되면 견적서 ID인 estimateId가 반환되며, 이를 사용하여 다음 단계에서 견적서 정보를 전송합니다."
     )
     @ApiResponseExplanations(
