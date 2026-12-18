@@ -6,11 +6,12 @@ import kr.co.isajjim.global.security.component.HttpCookieOAuth2AuthorizationRequ
 import kr.co.isajjim.global.security.exception.CustomAccessDeniedHandler;
 import kr.co.isajjim.global.security.exception.CustomAuthenticationEntryPoint;
 import kr.co.isajjim.global.security.filter.JwtAuthenticationFilter;
-import kr.co.isajjim.global.security.filter.JwtExceptionFilter;
+import kr.co.isajjim.global.security.token.JwtProvider;
 import kr.co.isajjim.global.security.handler.OAuth2FailureHandler;
 import kr.co.isajjim.global.security.handler.OAuth2SuccessHandler;
 import kr.co.isajjim.global.security.service.CustomOAuth2UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -25,6 +26,8 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import tools.jackson.databind.ObjectMapper;
+
 import java.util.List;
 
 import static kr.co.isajjim.global.common.Constants.WHITELIST;
@@ -35,8 +38,8 @@ import static kr.co.isajjim.global.common.Constants.WHITELIST;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    private final JwtAuthenticationFilter jwtAuthenticationFilter;
-    private final JwtExceptionFilter jwtExceptionFilter;
+    private final JwtProvider jwtProvider;
+    private final ObjectMapper mapper;
     private final CustomOAuth2UserService customOAuth2UserService;
     private final CustomAuthenticationEntryPoint customAuthenticationEntryPoint;
     private final CustomAccessDeniedHandler customAccessDeniedHandler;
@@ -58,8 +61,13 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/users/reissue", "/api/v1/auth/oauth/register").permitAll()
                         .requestMatchers(WHITELIST).permitAll()
-                        .anyRequest().authenticated())
+                        .requestMatchers("/api/v1/auth/agree-terms", "/api/v1/auth/logout", "/api/v1/users/withdrawal")
+                            .authenticated()
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/partner-credits/**").hasRole("PARTNER")
+                        .anyRequest().hasAnyRole("USER", "PARTNER", "ADMIN"))
                 .oauth2Login(configurer -> configurer
                         .authorizationEndpoint(endpoint -> endpoint
                                 .authorizationRequestRepository(
@@ -70,8 +78,7 @@ public class SecurityConfig {
                                 .userService(customOAuth2UserService))
                         .successHandler(oAuth2SuccessHandler)
                         .failureHandler(oauth2FailureHandler))
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(jwtExceptionFilter, JwtAuthenticationFilter.class)
+                .addFilterBefore(new JwtAuthenticationFilter(jwtProvider, mapper), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(configurer -> configurer
                         .authenticationEntryPoint(customAuthenticationEntryPoint)
                         .accessDeniedHandler(customAccessDeniedHandler));

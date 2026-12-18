@@ -1,22 +1,24 @@
 package kr.co.isajjim.global.config.properties;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
+@Validated
 @ConfigurationProperties(prefix = "jwt")
 public record JwtProperties(
-        String secret,
-        AccessTokenProperties accessToken,
-        RefreshTokenProperties refreshToken
+        @NotBlank String secret,
+        @NotNull @Valid AccessTokenProperties accessToken,
+        @NotNull @Valid RefreshTokenProperties refreshToken
 ) {
+    public record AccessTokenProperties(@Min(1000) long expirationTime) {}
 
-    @ConfigurationProperties(prefix = "access-token")
-    public record AccessTokenProperties(
-            long expirationTime
-    ) { }
-
-    @ConfigurationProperties(prefix = "refresh-token")
     public record RefreshTokenProperties(
-            long expirationTime,
-            long reissueLimitDays
-    ) { }
+            @Min(1000) long expirationTime,
+            @PositiveOrZero long reissueLimitDays
+    ) {}
 }

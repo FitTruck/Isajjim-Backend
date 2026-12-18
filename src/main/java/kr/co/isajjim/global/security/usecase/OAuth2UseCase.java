@@ -6,6 +6,7 @@ import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.global.annotation.UseCase;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
+import kr.co.isajjim.global.security.auth.CustomUserDetails;
 import kr.co.isajjim.global.security.client.google.GoogleAuthClient;
 import kr.co.isajjim.global.security.client.naver.NaverAuthClient;
 import kr.co.isajjim.global.security.component.OAuthOidcHelper;
@@ -102,18 +103,13 @@ public class OAuth2UseCase {
                 .build();
     }
 
-    public boolean getTermsAgreed(Long userId) {
-        UserEntity user = userService.getUserById(userId);
-        return user.getStatus() == UserStatus.ACTIVE;
-    }
-
     @Transactional
     public void agreeTerms(Long userId) {
         userService.completeSignup(userId);
     }
 
     @Transactional
-    public void logOut(Long userId, String refreshToken) {
-        jwtProvider.removeRefreshToken(userId, refreshToken);
+    public void logOut(CustomUserDetails user) {
+        jwtProvider.revoke(user);
     }
 }
