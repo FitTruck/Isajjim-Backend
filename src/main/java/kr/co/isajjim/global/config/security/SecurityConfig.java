@@ -65,6 +65,7 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/estimates/*/callback").access(callbackAuthorization)
                         .requestMatchers(HttpMethod.POST, "/api/v1/users/reissue", "/api/v1/auth/oauth/register").permitAll()
                         .requestMatchers(WHITELIST).permitAll()
