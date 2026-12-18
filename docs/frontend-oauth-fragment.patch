@@ -1,0 +1,13 @@
+--- a/src/Pages/AuthCallbackPage.tsx
++++ b/src/Pages/AuthCallbackPage.tsx
+@@ -16,7 +16,9 @@
+ export default function AuthCallbackPage({route, navigation}: Props) {
+   const { login } = useAuth();
+   const [{access, refresh}] = useState(() => {
+-    const query = Platform.OS === 'web' ? new URLSearchParams(window.location.search) : null;
++    const query = Platform.OS === 'web'
++      ? new URLSearchParams(window.location.hash.slice(1) || window.location.search)
++      : null;
+     return {
+       access: query?.get('accessToken') || route.params?.accessToken || '',
+       refresh: query?.get('refreshToken') || route.params?.refreshToken || '',

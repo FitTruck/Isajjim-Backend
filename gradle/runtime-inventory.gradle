@@ -1,0 +1,56 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import java.util.jar.JarFile
+
+// OSV용 경로와 모듈 목록을 만든다. 프로젝트 의존성이나 실제 잠금 파일은 변경하지 않는다.
+// ./gradlew -I gradle/runtime-inventory.gradle runtimeInventory
+allprojects { project ->
+    project.plugins.withId('org.springframework.boot') {
+        project.afterEvaluate {
+            def archive = project.tasks.named('bootJar').flatMap { it.archiveFile }
+            def runtime = project.configurations.runtimeClasspath.incoming.artifacts.resolvedArtifacts.map { results ->
+                def modules = [:]
+                results.each { artifact ->
+                    def id = artifact.id.componentIdentifier
+                    if (!(id instanceof ModuleComponentIdentifier) || modules.containsKey(artifact.file.name)) {
+                        throw new GradleException("Maven 모듈을 식별할 수 없습니다. ${artifact.file.name}")
+                    }
+                    modules[artifact.file.name] = "${id.group}:${id.module}:${id.version}".toString()
+                }
+                modules
+            }
+            def target = project.layout.buildDirectory.dir('reports/dependencies')
+            project.tasks.register('runtimeInventory') {
+                group = 'verification'
+                description = '실행 의존성과 배포 JAR의 Maven 목록을 별도로 생성한다.'
+                inputs.file(archive)
+                inputs.property('runtimeModules', runtime)
+                outputs.dir(target)
+                doLast {
+                    def installed = runtime.get()
+                    def packaged = []
+                    new JarFile(archive.get().asFile).withCloseable { jar ->
+                        def version = jar.manifest.mainAttributes.getValue('Spring-Boot-Version')
+                        jar.entries().each { entry ->
+                            if (!entry.name.startsWith('BOOT-INF/lib/') || !entry.name.endsWith('.jar')) return
+                            def filename = entry.name.substring('BOOT-INF/lib/'.length())
+                            // bootJar가 직접 넣는 도구는 runtimeClasspath에 없다.
+                            def module = filename == "spring-boot-jarmode-tools-${version}.jar"
+                                    ? "org.springframework.boot:spring-boot-jarmode-tools:${version}".toString()
+                                    : installed[filename]
+                            if (!module) throw new GradleException("출처가 확인되지 않은 JAR입니다. ${filename}")
+                            packaged << module
+                        }
+                    }
+                    if (packaged.empty) throw new GradleException('배포 JAR에 라이브러리가 없습니다.')
+                    [runtime: installed.values(), packaged: packaged].each { name, deps ->
+                        def output = target.get().file("${name}/gradle.lockfile").asFile
+                        output.parentFile.mkdirs()
+                        def lines = deps.toSet().sort().collect { "${it}=runtimeClasspath" }
+                        output.setText(lines.join('\n') + '\nempty=\n', 'UTF-8')
+                        logger.lifecycle("{} Maven modules in {}", lines.size(), name)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,75 @@
+# 백엔드 빌드와 환경 변수
+
+[로컬 설정과 브랜치 운영](ONBOARDING.md) · [성능 비교](PERFORMANCE.md) · [배포 전 필수 사항](RUNBOOK.md)
+
+## 빌드와 테스트
+
+Java 17을 준비하고 백엔드 저장소 루트에서 [Gradle Wrapper](../gradle/wrapper/gradle-wrapper.properties)를 실행한다. `16379`는 예시다. 로그인·견적 통합 테스트에 사용하는 **루프백의 테스트 전용 Redis 포트**로 바꾼다.
+
+| 목적 | 명령 |
+| --- | --- |
+| 개발 서버 실행 | `./gradlew bootRun` |
+| 기본 H2 테스트 | `./gradlew test` |
+| Redis 통합 테스트와 JAR 빌드 | `ISAJJIM_REDIS_TEST_PORT=16379 ./gradlew clean build` |
+| 조회 결과와 SQL 횟수 확인 | `./gradlew test --tests '*ReadQueryTest'` |
+| 실행·패키징 의존성 목록 생성 | `./gradlew -I gradle/runtime-inventory.gradle runtimeInventory` |
+
+[빌드 설정](../build.gradle)에 따라 JAR은 `build/libs/isajjim.jar`에 생성된다. 테스트 결과는 `build/reports/tests/test/index.html`에서 확인한다. `ISAJJIM_REDIS_TEST_PORT`를 생략하면 Redis 통합 검사를 건너뛴다.
+
+## 테스트 데이터베이스
+
+기본 [테스트 프로필](../src/test/resources/application-test.yml)은 H2를 사용한다. 테스트 작업은 셸의 `SPRING_*`, `INFRA_*`, `OAUTH2_*`를 제외한다. 로컬 MySQL 비교 시에는 **데이터가 없는 별도 테스트 스키마와 그 스키마에만 접근하는 계정**을 사용한다.
+
+Gradle 테스트 JVM에 다음 시스템 속성을 별도 초기화 스크립트로 전달한다. `create-drop`은 테이블을 삭제하므로 공유 DB나 운영 DB에는 사용하지 않는다.
+
+| 속성 | 로컬 성능 비교 설정 |
+| --- | --- |
+| `spring.datasource.url`, `spring.datasource.username`, `spring.datasource.password` | 테스트 전용 JDBC URL과 계정 |
+| `spring.datasource.driver-class-name` | `com.mysql.cj.jdbc.Driver` |
+| `spring.test.database.replace` | `none` |
+| `spring.jpa.hibernate.ddl-auto` | 측정용 빈 DB는 `create-drop`, 이관한 테스트 복사본의 스키마 검증은 `validate` |
+
+## 환경 변수
+
+[환경 변수 예시](../.env.example)를 복사해 필요한 값을 실행 프로세스에 전달한다. Gradle은 `.env`를 자동으로 읽지 않는다. 실제 키와 서비스 계정 JSON은 저장소에 올리지 않는다.
+
+### 실행 환경과 로그인
+
+| 변수 | 용도와 형식 |
+| --- | --- |
+| `SPRING_PROFILES_ACTIVE` | `local`은 로컬 개발용, `dev`는 배포용이다. Compose에서 `SPRING_PROFILE`이 지정되면 그 값이 우선한다. |
+| `LOCAL_DB_URL`, `LOCAL_DB_USERNAME`, `LOCAL_DB_PASSWORD` | `local`의 MySQL JDBC URL, 사용자명, 암호 |
+| `DEV_DB_URL`, `DEV_DB_USERNAME`, `DEV_DB_PASSWORD` | `dev`의 MySQL JDBC URL, 사용자명, 암호 |
+| `LOCAL_REDIS_HOST`, `LOCAL_REDIS_PORT` | 로컬 Redis 호스트와 TCP 포트 |
+| `DEV_REDIS_HOST`, `DEV_REDIS_PORT` | 배포 Redis 호스트와 TCP 포트. Compose는 `redis:6379`, VM은 `127.0.0.1:6379`를 사용한다. |
+| `FRONTEND_URL`, `DEV_BASE_URL`, `DEV_SWAGGER_URL` | 프런트엔드와 관리자 페이지의 허용 주소, Swagger에서 호출할 API 주소. 배포 환경은 HTTPS를 사용한다. |
+| `OAUTH2_LEGACY_WEB_QUERY` | 기본 `false`. 구버전 웹과 함께 쓸 때만 임시로 `true`로 바꾼다. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` | 각 제공자에 등록한 OAuth 클라이언트 ID와 비밀 값 |
+| `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `KAKAO_ADMIN_KEY` | 카카오 로그인 클라이언트 ID와 비밀 값, 연결 해제에 쓰는 관리자 키 |
+| `JWT_SECRET` | 독립적인 난수 서명 키. UTF-8 기준 최소 32바이트 |
+| `JWT_ACCESS_TOKEN_EXPIRATION_TIME`, `JWT_REFRESH_TOKEN_EXPIRATION_TIME` | 밀리초 단위 유효 기간. 예시는 각각 `900000`과 `604800000`이다. |
+| `JWT_REFRESH_TOKEN_REISSUE_LIMIT_DAYS` | 갱신 때 만료일도 연장하는 잔여 일수 기준. 예시는 2일이며 갱신 토큰은 매번 교체한다. |
+| `APP_ENCRYPTION_KEY` | Base64로 인코딩한 AES 키. 디코딩하면 16·24·32바이트 중 하나여야 한다. 기존 DB의 키는 보존한다. |
+
+### 외부 서비스
+
+| 변수 | 용도와 형식 |
+| --- | --- |
+| `AI_USE_SERVER`, `AI_BASE_URL` | `true`는 외부 분석, `false`는 모의 분석이다. 실제 서버의 기본 URL은 HTTPS로 지정한다. |
+| `AUTH_TOKEN` | 실제 연동 시 AI 서버와 공유하는 32~256자 난수. 예를 들어 `openssl rand -hex 32`로 생성한다. VM 배포는 모의 모드에서도 Secret Manager 값을 읽는다. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | 대화 요약용 API 키와 모델명 |
+| `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `AWS_REGION`, `AWS_S3_BUCKET` | S3 서명·삭제용 접근 키 쌍, 리전, 버킷 이름 |
+| `TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY`, `TOSS_BASE_URL` | 같은 환경의 결제 키 쌍과 API 기본 HTTPS URL |
+| `TOSS_SUCCESS_URL`, `TOSS_FAIL_URL`, `TOSS_KRW_PER_CREDIT` | 결제 성공·실패 시 돌아갈 URL과 크레딧당 원화 금액. 양의 정수이며 기본값은 1이다. |
+
+Firebase는 기본적으로 `configs/firebaseKey.json`을 읽는다. VM처럼 애플리케이션 기본 사용자 인증 정보(ADC)를 쓰면 `INFRA_FIREBASE_USE_ADC=true`로 설정한다.
+
+### 요청과 세션 한도
+
+| 변수 | 기본값과 적용 범위 |
+| --- | --- |
+| `LIMITS_SESSIONS_PER_USER` | 계정당 세션 32개. 초과하면 만료가 가장 가까운 세션부터 정리한다. |
+| `LIMITS_ANALYSIS_IMAGES_PER_MINUTE` | 사용자별 60초 동안 분석 사진 100장 |
+| `LIMITS_UPLOADS_PER_MINUTE` | 사용자별 60초 동안 업로드 URL 200개 |
+| `LIMITS_SUMMARIES_PER_MINUTE` | 사용자별 60초 동안 대화 요약 10건 |
+| `LIMITS_CONCURRENT_SUMMARIES` | 인스턴스당 동시 요약 8건 |
