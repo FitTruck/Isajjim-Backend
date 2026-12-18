@@ -19,7 +19,8 @@ import static kr.co.isajjim.global.common.ResponseCode.FORBIDDEN;
 @Entity
 @Getter
 @Builder
-@Table(name = "estimate")
+@Table(name = "estimate",
+        indexes = @Index(name = "idx_estimate_ai_status_created", columnList = "ai_status, created_date"))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Estimate extends BaseEntity {
