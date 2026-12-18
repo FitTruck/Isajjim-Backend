@@ -8,6 +8,7 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +30,7 @@ public class Image extends BaseEntity {
     @JoinColumn(name = "estimate_id")
     private Estimate estimate;
 
+    @BatchSize(size = 128)
     @OneToMany(mappedBy = "image", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Furniture> furnitures = new ArrayList<>();
 
