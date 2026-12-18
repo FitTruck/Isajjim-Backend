@@ -28,6 +28,11 @@ public class UserService {
         return getOrThrow(userId);
     }
 
+    // 인증을 마친 사용자의 ID만 연결하는 신규 견적과 결제 주문에 사용한다.
+    public UserEntity getReference(Long userId) {
+        return userRepository.getReferenceById(userId);
+    }
+
     public Page<UserEntity> getList(Role role, String keyword, Pageable pageable) {
         return userRepository.search(role, normalizeKeyword(keyword), pageable);
     }
