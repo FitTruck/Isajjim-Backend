@@ -43,6 +43,9 @@ public class OAuth2UseCase {
 
         if (provider == SocialProvider.NAVER) {
             NaverUserInfoResponse userInfo = naverAuthClient.getUserInfo(request.idToken());
+            if (userInfo == null || userInfo.response() == null || !StringUtils.hasText(userInfo.response().id())) {
+                throw new BaseException(ResponseCode.INVALID_JWT_TOKEN);
+            }
             NaverUserInfoResponse.Response naverResponse = userInfo.response();
             socialId = naverResponse.id();
             email = naverResponse.email();
@@ -54,15 +57,8 @@ public class OAuth2UseCase {
             name = payload.name();
         }
 
-        UserEntity user = userService.findBySocialProviderAndSocialId(provider, socialId)
-                .orElseGet(() -> {
-                    UserStatus status = request.termsAgreed() ? UserStatus.ACTIVE : UserStatus.PENDING;
-                    UserEntity savedUser = userService.getOrSaveUser(name, provider, socialId, email, status);
-                    if (status == UserStatus.PENDING) {
-                        throw new BaseException(ResponseCode.NEED_REGISTER);
-                    }
-                    return savedUser;
-                });
+        UserStatus initialStatus = request.termsAgreed() ? UserStatus.ACTIVE : UserStatus.PENDING;
+        UserEntity user = userService.getOrSaveUser(name, provider, socialId, email, initialStatus);
 
         if (user.getStatus() == UserStatus.PENDING) {
             if (request.termsAgreed()) {
@@ -72,26 +68,8 @@ public class OAuth2UseCase {
             }
         }
 
-        if (StringUtils.hasText(request.authCode())) {
-            String refreshToken = null;
-            try {
-                if (provider == SocialProvider.GOOGLE) {
-                    String redirectUri = "";
-                    GoogleTokenResponse response = googleAuthClient.getToken(
-                            googleOidcProperties.getSecret(),
-                            googleOidcProperties.getClientSecret(),
-                            request.authCode(),
-                            "authorization_code",
-                            redirectUri);
-                    refreshToken = response.refreshToken();
-                }
-
-                if (refreshToken != null) {
-                    userService.updateSocialRefreshToken(user.getId(), refreshToken);
-                }
-            } catch (Exception e) {
-                log.error("Failed to exchange auth code for refresh token", e);
-            }
+        if (provider == SocialProvider.GOOGLE && StringUtils.hasText(request.authCode())) {
+            saveGoogleRefreshToken(user.getId(), socialId, request.authCode());
         }
 
         Token token = jwtProvider.issueToken(user.getId(), user.getRole());
@@ -103,12 +81,24 @@ public class OAuth2UseCase {
                 .build();
     }
 
+    private void saveGoogleRefreshToken(Long userId, String socialId, String code) {
+        try {
+            GoogleTokenResponse response = googleAuthClient.getToken(googleOidcProperties.getSecret(),
+                    googleOidcProperties.getClientSecret(), code, "authorization_code", "");
+            if (response != null && StringUtils.hasText(response.refreshToken()) && StringUtils.hasText(response.idToken())
+                    && socialId.equals(oauthOidcHelper.getPayload(SocialProvider.GOOGLE, response.idToken()).sub())) {
+                userService.updateSocialRefreshToken(userId, response.refreshToken());
+            }
+        } catch (RuntimeException ex) {
+            log.warn("소셜 인증 코드 교환 실패. error={}", ex.getClass().getSimpleName());
+        }
+    }
+
     @Transactional
     public void agreeTerms(Long userId) {
         userService.completeSignup(userId);
     }
 
-    @Transactional
     public void logOut(CustomUserDetails user) {
         jwtProvider.revoke(user);
     }
