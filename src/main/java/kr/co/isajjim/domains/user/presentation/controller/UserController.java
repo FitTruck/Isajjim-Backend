@@ -36,12 +36,6 @@ public class UserController implements UserApi {
         return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK, tokenResponse));
     }
 
-    @Deprecated
-    @GetMapping("/auth/success")
-    public ResponseEntity<ApiResponse<TokenResponse>> loginSuccess(TokenResponse tokenResponse) {
-        return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK, tokenResponse));
-    }
-
     @Override
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<UserInfoResponse>> getMyInfo(
@@ -56,7 +50,7 @@ public class UserController implements UserApi {
     public ResponseEntity<ApiResponse<RoleResponse>> getMyRole(
             @AuthenticationPrincipal CustomUserDetails user
     ) {
-        RoleResponse response = userUseCase.getMyRole(user.getUserId());
+        RoleResponse response = new RoleResponse(user.role());
         return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK, response));
     }
 
