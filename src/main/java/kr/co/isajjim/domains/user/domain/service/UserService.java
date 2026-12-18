@@ -3,6 +3,7 @@ package kr.co.isajjim.domains.user.domain.service;
 import kr.co.isajjim.domains.user.domain.constant.UserStatus;
 import kr.co.isajjim.domains.user.domain.constant.Role;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
+import kr.co.isajjim.domains.user.persistence.repository.UserProfile;
 import kr.co.isajjim.domains.user.persistence.repository.UserRepository;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
@@ -39,6 +40,14 @@ public class UserService {
 
     private String normalizeKeyword(String keyword) {
         return (keyword == null || keyword.isBlank()) ? null : keyword.trim();
+    }
+
+    public UserProfile lockChatParticipants(Long myId, Long targetId) {
+        var users = userRepository.findParticipantsForUpdate(myId, targetId, UserStatus.ACTIVE);
+        if (users.size() != 2) {
+            throw new BaseException(ResponseCode.NOT_FOUND_USER);
+        }
+        return users.get(0).id().equals(targetId) ? users.get(0) : users.get(1);
     }
 
     public Map<Long, UserEntity> getUserMapByIds(List<Long> userIds) {
