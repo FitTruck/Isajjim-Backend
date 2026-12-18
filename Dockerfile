@@ -1,6 +1,6 @@
-FROM eclipse-temurin:17-jdk
+FROM eclipse-temurin:17-jre
 ENV TZ=Asia/Seoul
-VOLUME /tmp
-ARG JAR_FILE=build/libs/*.jar
-COPY ${JAR_FILE} app.jar
-ENTRYPOINT ["java", "-jar", "app.jar"]
+WORKDIR /
+COPY build/libs/isajjim.jar /app.jar
+USER 10001:10001
+ENTRYPOINT ["java", "-jar", "/app.jar"]
