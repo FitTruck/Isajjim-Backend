@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 @Getter
 @Table(
         name = "chat_room",
+        indexes = @Index(name = "idx_chat_room_target", columnList = "target_id, last_message_at"),
         uniqueConstraints = @UniqueConstraint(name = "uk_chat_room", columnNames = {"creator_id", "target_id"})
 )
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

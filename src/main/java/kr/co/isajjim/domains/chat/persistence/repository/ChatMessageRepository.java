@@ -6,5 +6,5 @@ import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> {
-    Slice<ChatMessage> findByChatRoomIdOrderByCreatedDateDesc(Long chatRoomId, Pageable pageable);
+    Slice<ChatMessage> findByChatRoomIdOrderByCreatedDateDescIdDesc(Long chatRoomId, Pageable pageable);
 }
