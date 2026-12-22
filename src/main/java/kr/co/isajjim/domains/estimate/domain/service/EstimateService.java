@@ -58,8 +58,12 @@ public class EstimateService {
 
     public void updateDefaultInfo(Estimate estimate, EstimateUpdateRequest request) {
         estimate.updateEstimate(request.date());
-        estimate.updateStartLocationDetail(request.startLocation());
-        estimate.updateEndLocationDetail(request.endLocation());
+        if (request.startLocation() != null) {
+            estimate.updateStartLocationDetail(request.startLocation());
+        }
+        if (request.endLocation() != null) {
+            estimate.updateEndLocationDetail(request.endLocation());
+        }
     }
 
     public void updateItems(Estimate estimate, EstimateItemUpdateRequest request) {
@@ -72,6 +76,9 @@ public class EstimateService {
     }
 
     public String generateChatSummary(String chatContent) {
+        if (chatContent.isBlank() || chatContent.length() > 40_960) {
+            throw new BaseException(ResponseCode.INVALID_METHOD_ARGUMENT);
+        }
         String prompt = String.format(
                 """
                         역할: 이사 전문 상담 요약가
