@@ -32,7 +32,7 @@ public class S3Controller implements S3Api {
             @AuthenticationPrincipal CustomUserDetails user
     ) {
         limits.upload(user.getUserId(), request.fileNames().size());
-        PresignedUrlListResponse signedUrl = s3UseCase.generatePresignedUrl(request);
+        PresignedUrlListResponse signedUrl = s3UseCase.generatePresignedUrl(request, user.getUserId());
         return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK, signedUrl));
     }
 }
