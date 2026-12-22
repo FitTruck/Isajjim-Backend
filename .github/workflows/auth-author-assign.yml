@@ -1,9 +1,11 @@
 name: Auto Author Assign
 
+# pull_request_target 트리거는 이 조직에서 시작 단계에 실패하므로 pull_request를 쓴다.
+# 포크에서 온 PR은 쓰기 권한이 없어 건너뛴다.
 on:
   issues:
     types: [ opened, reopened ]
-  pull_request_target:
+  pull_request:
     types: [ opened, reopened ]
 
 permissions:
@@ -12,6 +14,7 @@ permissions:
 
 jobs:
   assign-author:
+    if: github.event_name == 'issues' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - uses: toshimaru/auto-author-assign@v2.1.1
+      - uses: toshimaru/auto-author-assign@v3.1.1
