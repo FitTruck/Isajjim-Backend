@@ -87,8 +87,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        ResponseCode responseCode = ResponseCode.BAD_REQUEST;
+        ResponseCode responseCode = findResponseCode(e);
         return new ResponseEntity<>(ApiResponse.ofFail(responseCode), responseCode.getStatus());
+    }
+
+    // 본문을 읽는 도중 발생한 BaseException은 역직렬화 예외에 감싸여 오므로 원래 응답 코드를 찾는다.
+    private static ResponseCode findResponseCode(HttpMessageNotReadableException e) {
+        Throwable cause = e.getCause();
+        for (int depth = 0; cause != null && depth < MAX_CAUSE_DEPTH; depth++) {
+            if (cause instanceof BaseException baseException) {
+                return baseException.getResponseCode();
+            }
+            cause = cause.getCause();
+        }
+        return ResponseCode.BAD_REQUEST;
     }
 
     static String describe(Throwable e) {
