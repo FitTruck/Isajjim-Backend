@@ -18,7 +18,7 @@ public class DeviceTokenUseCase {
         deviceTokenService.registerDeviceToken(deviceToken);
     }
 
-    public void unregisterDeviceToken(DeviceTokenRequest request) {
-        deviceTokenService.unregisterDeviceToken(request.token(), request.deviceType());
+    public void unregisterDeviceToken(Long userId, DeviceTokenRequest request) {
+        deviceTokenService.unregisterDeviceToken(userId, request.token(), request.deviceType());
     }
 }
