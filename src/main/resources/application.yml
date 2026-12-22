@@ -104,6 +104,11 @@ oauth2:
         secret: ${KAKAO_SECRET}
         issuer: https://kauth.kakao.com
 
+# DB 제약 위반에 포함될 수 있는 실제 입력값은 기록하지 않는다.
+logging:
+  level:
+    org.hibernate.orm.jdbc.error: "OFF"
+
 # JWT
 jwt:
   secret: ${JWT_SECRET}

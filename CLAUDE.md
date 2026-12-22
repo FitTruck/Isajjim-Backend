@@ -46,11 +46,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **`global`** — 횡단 관심사: `config/*`(security, websocket, s3, llm, firebase, swagger, async, cache, rest client, jackson), `security/*`(JWT + 카카오/구글/네이버 OAuth2 로그인, 필터, 핸들러), `exception`(전역 핸들러), `common`(`ApiResponse`, `ResponseCode`), `base/entity`(생성/수정 시각을 가진 `BaseEntity`), `sse`, `utils`.
 - **`infra`** — 외부 시스템 연동: `infra/ai`(외부 AI/FastAPI 분석 서버 호출), `infra/s3`(AWS S3 업로드 usecase/service). domains와 동일한 usecase/service/mapper 하위 레이어 구조를 따른다.
 
-전체 컨벤션 참고: `docs/CODE_CONVENTION.md`(레이어별 명명 규칙, 디렉토리 구조, 에러 코드 규칙, Swagger 어노테이션 규칙, 허용 HTTP 상태 코드).
+전체 컨벤션 참고: `docs/CODE_CONVENTION.md`(레이어별 명명 규칙, 디렉토리 구조, 에러 코드 규칙, Swagger 어노테이션 규칙, HTTP 상태 코드).
 
 ### 응답 & 에러 처리 컨벤션
 
-- 모든 성공 응답은 `ApiResponse.ofSuccess(ResponseCode, data)`를 통해 `ApiResponse<T>`로 감싼다. 실패는 `ApiResponse.ofFail(...)`로 감싼다. 컨트롤러는 성공 시 항상 HTTP `200`을 반환한다 — 허용되는 상태 코드(200/400/401/403/404/405/409)는 `docs/CODE_CONVENTION.md` 5장 참고.
+- 모든 성공 응답은 `ApiResponse.ofSuccess(ResponseCode, data)`를 통해 `ApiResponse<T>`로 감싼다. 실패는 `ApiResponse.ofFail(...)`로 감싼다. 컨트롤러는 성공 시 항상 HTTP `200`을 반환한다 — 실패 응답의 상태 코드는 `ResponseCode`에 정의된 값만 사용한다(`docs/CODE_CONVENTION.md` 5장 참고).
 - `ResponseCode`(`global/common`)는 모든 성공/실패 코드를 모아둔 단일 enum으로, 도메인 접두사별(`COMMON-xxx`, `AUTH-xxx` 등)로 그룹화되며 각 항목은 `HttpStatus`, `code`, 한국어 `message`를 가진다.
 - 도메인 로직은 `BaseException(ResponseCode)`를 던진다. `GlobalExceptionHandler`(`@RestControllerAdvice`)가 이를 포함해 validation/JSON 파싱/method-not-allowed 같은 프레임워크 예외까지 일관된 `ApiResponse` 형태로 변환한다. 새로운 에러 케이스를 추가할 때는 별도의 예외 타입을 만들기보다 `ResponseCode` 항목을 추가한다.
 - Swagger 에러 문서화는 `*Api` 인터페이스 메서드에 선언적으로 붙이는 `@ApiResponseExplanations`/`@ApiErrorResponseExplanation`(`global/annotation/swagger`)을 통해 `ResponseCode` 값을 참조하는 방식으로 이루어진다.
