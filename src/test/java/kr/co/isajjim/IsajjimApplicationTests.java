@@ -273,6 +273,7 @@ class IsajjimApplicationTests {
     void servesAdminAndOpenApiAfterFrameworkUpgrade() throws Exception {
         mvc.perform(get("/admin/index.html")).andExpect(status().isOk())
                 .andExpect(header().string("X-Frame-Options", "DENY"));
+        mvc.perform(get("/admin/admin.js")).andExpect(status().isOk());
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andExpect(jsonPath("$.paths").isMap());
         mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
     }
