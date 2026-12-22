@@ -1,13 +1,288 @@
 package kr.co.isajjim;
 
+import com.google.firebase.FirebaseApp;
+import com.google.genai.Client;
+import kr.co.isajjim.domains.estimate.application.usecase.EstimateUseCase;
+import kr.co.isajjim.domains.refreshtoken.domain.service.RefreshTokenService;
+import kr.co.isajjim.domains.user.domain.constant.Role;
+import kr.co.isajjim.domains.user.domain.constant.UserStatus;
+import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
+import kr.co.isajjim.domains.user.persistence.repository.UserRepository;
+import kr.co.isajjim.global.security.ResourceRateLimiter;
+import kr.co.isajjim.global.security.client.google.GoogleAuthClient;
+import kr.co.isajjim.global.security.client.naver.NaverAuthClient;
+import kr.co.isajjim.global.security.component.OAuthOidcHelper;
+import kr.co.isajjim.global.security.constant.SocialProvider;
+import kr.co.isajjim.global.security.dto.GoogleTokenResponse;
+import kr.co.isajjim.global.security.dto.NaverUserInfoResponse;
+import kr.co.isajjim.global.security.dto.OidcPayload;
+import kr.co.isajjim.global.common.ResponseCode;
+import kr.co.isajjim.global.exception.BaseException;
+import kr.co.isajjim.global.security.token.JwtProvider;
+import kr.co.isajjim.infra.ai.application.dto.AIAnalysisResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties = "infra.ai.use-server=true")
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
 class IsajjimApplicationTests {
 
-    @DisplayName("애플리케이션 컨텍스트가 정상적으로 로드된다.")
+    private static final String CALLBACK = "/api/v1/estimates/123/callback";
+    private static final String SECRET = "callback-test-only-for-local-spring-mockmvc";
+
+    @Autowired private MockMvc mvc;
+    @Autowired private JwtProvider jwt;
+    @Autowired private UserRepository users;
+    @MockitoBean private RefreshTokenService sessions;
+    @MockitoBean private ResourceRateLimiter limits;
+    @MockitoBean private EstimateUseCase estimates;
+    @MockitoBean private FirebaseApp firebase;
+    @MockitoBean private Client gemini;
+    @MockitoBean private OAuthOidcHelper oidc;
+    @MockitoBean private GoogleAuthClient google;
+    @MockitoBean private NaverAuthClient naver;
+
+    @DisplayName("앱 소셜 회원가입은 약관에 동의해야 완료되고, 다른 소셜 계정과 섞이지 않는다.")
     @Test
-    void contextLoads() {
+    void nativeSignupRequiresAgreementAndDoesNotMixProviderAccounts() throws Exception {
+        String id = UUID.randomUUID().toString();
+        when(oidc.getPayload(SocialProvider.KAKAO, "first")).thenReturn(
+                new OidcPayload("kakao", "app", id, "user@example.org", "tester"));
+        String signup = "/api/v1/auth/oauth/register";
+        mvc.perform(post(signup).param("provider", "KAKAO").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"first\",\"termsAgreed\":false}"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("AUTH-005"));
+        var pending = users.findBySocialProviderAndSocialId(SocialProvider.KAKAO, id).orElseThrow();
+        assertThat(pending.getStatus()).isEqualTo(UserStatus.PENDING);
+        mvc.perform(post(signup).param("provider", "KAKAO").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"first\",\"termsAgreed\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.userId").value(pending.getId()))
+                .andExpect(jsonPath("$.data.refreshToken").isString());
+        assertThat(users.findById(pending.getId()).orElseThrow().getStatus()).isEqualTo(UserStatus.ACTIVE);
+
+        when(naver.getUserInfo("missing")).thenReturn(new NaverUserInfoResponse(null));
+        mvc.perform(post(signup).param("provider", "NAVER").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"missing\",\"termsAgreed\":true}"))
+                .andExpect(status().isUnauthorized());
+        when(naver.getUserInfo("access")).thenReturn(new NaverUserInfoResponse(
+                new NaverUserInfoResponse.Response(id, "user@example.org", "tester")));
+        mvc.perform(post(signup).param("provider", "NAVER").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"access\",\"termsAgreed\":true}"))
+                .andExpect(status().isOk());
+        assertThat(users.findBySocialProviderAndSocialId(SocialProvider.NAVER, id).orElseThrow().getId())
+                .isNotEqualTo(pending.getId());
     }
 
+    @DisplayName("앱 구글 로그인의 인가 코드가 로그인한 사용자의 것이 아니면 소셜 토큰을 저장하지 않는다.")
+    @Test
+    void nativeGoogleAuthorizationCodeMustBelongToTheSignedInUser() throws Exception {
+        String id = UUID.randomUUID().toString();
+        var payload = new OidcPayload("google", "app", id, "user@example.org", "tester");
+        when(oidc.getPayload(SocialProvider.GOOGLE, "original")).thenReturn(payload);
+        when(oidc.getPayload(SocialProvider.GOOGLE, "exchanged"))
+                .thenReturn(new OidcPayload("google", "app", "different", null, "other"), payload);
+        when(google.getToken(anyString(), anyString(), anyString(), eq("authorization_code"), anyString()))
+                .thenReturn(new GoogleTokenResponse("access", 3600L, "social-refresh", "", "Bearer", "exchanged"));
+
+        for (String code : new String[]{"first", "second"}) {
+            mvc.perform(post("/api/v1/auth/oauth/register").param("provider", "GOOGLE")
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                                    {"idToken":"original","termsAgreed":true,"authCode":"%s"}
+                                    """.formatted(code)))
+                    .andExpect(status().isOk());
+            var user = users.findBySocialProviderAndSocialId(SocialProvider.GOOGLE, id).orElseThrow();
+            assertThat(user.getSocialRefreshToken()).isEqualTo(code.equals("first") ? null : "social-refresh");
+        }
+    }
+
+    @DisplayName("AI 콜백은 본문을 읽기 전에 내부 토큰을 검증하고, 토큰 헤더가 중복되면 거부한다.")
+    @Test
+    void callbackAuthenticatesBeforeDecodingAndRejectsDuplicateSecrets() throws Exception {
+        for (String header : new String[]{"", "invalid"}) {
+            mvc.perform(post(CALLBACK).header("X-Internal-Token", header)
+                            .contentType(MediaType.APPLICATION_JSON).content("{"))
+                    .andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post(CALLBACK).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(CALLBACK).header("X-Internal-Token", SECRET, "duplicate")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(CALLBACK).header("Authorization", bearer(UserStatus.ACTIVE, Role.ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(estimates);
+    }
+
+    @DisplayName("AI 콜백은 AI 서버 응답 형식을 받고, 중첩된 값이 잘못된 요청은 거부한다.")
+    @Test
+    void callbackAcceptsAiWireFormatAndRejectsInvalidNestedPayloads() throws Exception {
+        String valid = """
+                {"results":[{"image_id":11,"objects":[
+                  {"label":"SOFA","type":"THREE_SEATER_SOFA","width":1400,"center_x":0.5,"volume":2.4,"ply_url":null}
+                ]}]}
+                """;
+        mvc.perform(post(CALLBACK).header("X-Internal-Token", SECRET)
+                        .contentType(MediaType.APPLICATION_JSON).content(valid))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value("OK"));
+        mvc.perform(post(CALLBACK).header("X-Internal-Token", SECRET)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"error\":\"AI unavailable\"}"))
+                .andExpect(status().isOk());
+
+        for (String input : new String[]{"{}", "{\"results\":[]}", "{\"results\":[null]}",
+                valid.replace("1400", "-1"), valid.replace("\"SOFA\"", "0"),
+                valid.replace("1400", "1200,\"width\":1400"), valid + "{}", valid.replace("11", "0"), valid.replace("\"SOFA\"", "null")}) {
+            mvc.perform(post(CALLBACK).header("X-Internal-Token", SECRET)
+                            .contentType(MediaType.APPLICATION_JSON).content(input))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(estimates, times(2)).saveFurnitureList(eq(123L), any(AIAnalysisResponse.class));
+    }
+
+    @DisplayName("역할과 약관 동의 여부는 DB의 현재 값으로 검사한다.")
+    @Test
+    void roleAndTermsChecksUseCurrentDatabaseValues() throws Exception {
+        String pending = bearer(UserStatus.PENDING, Role.USER);
+        mvc.perform(get("/api/v1/estimates").header("Authorization", pending))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/auth/agree-terms").header("Authorization", pending))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").value(false));
+        mvc.perform(post("/api/v1/auth/agree-terms").header("Authorization", pending))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/users/me").header("Authorization", pending))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value("tester"));
+        mvc.perform(get("/api/v1/admin/users").header("Authorization", pending))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/partner-credits/balance").header("Authorization", pending))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/users").header("Authorization", bearer(UserStatus.ACTIVE, Role.ADMIN)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.content").isArray());
+    }
+
+    @DisplayName("세션 저장소에 연결할 수 없으면 로그인 만료가 아닌 503으로 응답한다.")
+    @Test
+    void failedSessionStorageIsNotAnExpiredLogin() throws Exception {
+        String token = bearer(UserStatus.ACTIVE, Role.USER);
+        doThrow(new DataAccessResourceFailureException("sensitive-connection-details"))
+                .when(sessions).isActive(anyLong(), anyString());
+        var failure = mvc.perform(get("/api/v1/estimates").header("Authorization", token))
+                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("COMMON-010"))
+                .andReturn().getResponse();
+        assertThat(failure.getContentAsString()).doesNotContain("sensitive-connection-details");
+        verifyNoInteractions(estimates);
+    }
+
+    @DisplayName("인증되지 않았거나 만료된 세션의 요청은 비즈니스 로직에 도달하지 않는다.")
+    @Test
+    void anonymousAndRevokedRequestsNeverReachBusinessLogic() throws Exception {
+        mvc.perform(get("/api/v1/estimates")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/estimates").header("Authorization", "Bearer invalid"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("AUTH-004"));
+        var pair = jwt.issueToken(123L, Role.USER);
+        mvc.perform(get("/api/v1/estimates").header("Authorization", "Bearer " + pair.refreshToken()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/estimates").header("Authorization", "Bearer " + pair.accessToken()))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(estimates);
+    }
+
+    @DisplayName("Origin이 null이면 CORS 요청을 거부하고, 설정된 로컬 앱 주소는 허용한다.")
+    @Test
+    void corsRejectsOpaqueOriginsAndAllowsTheConfiguredLocalApp() throws Exception {
+        mvc.perform(options("/api/v1/users/me").header("Origin", "null")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isForbidden());
+        mvc.perform(options("/api/v1/users/me").header("Origin", "http://localhost:8081")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:8081"));
+    }
+
+    @DisplayName("Authorization 헤더가 여러 개면 거부하고, 쿼리 파라미터의 토큰은 인증에 쓰지 않는다.")
+    @Test
+    void rejectsAmbiguousAuthorizationAndNeverAcceptsQueryTokens() throws Exception {
+        String valid = bearer(UserStatus.ACTIVE, Role.USER);
+        mvc.perform(get("/api/v1/users/me").header("Authorization", valid, valid))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("AUTH-006"));
+        mvc.perform(get("/api/v1/users/me").param("accessToken", valid.substring(7)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/logout").header("Authorization", valid))
+                .andExpect(status().isOk());
+        verify(sessions).revoke(anyLong(), anyString());
+    }
+
+    @DisplayName("요청 본문이 너무 크거나 요청 한도를 넘으면 서비스를 호출하기 전에 거부한다.")
+    @Test
+    void rejectsOversizedBodiesAndEnforcesResourceLimitsBeforeCallingServices() throws Exception {
+        String valid = bearer(UserStatus.ACTIVE, Role.USER);
+        String summary = "/api/v1/estimates/chat-summary";
+        mvc.perform(post(summary).header("Authorization", valid)
+                        .contentType(MediaType.TEXT_PLAIN).content("x".repeat(128 * 1024 + 1)))
+                .andExpect(status().is(413));
+        verifyNoInteractions(limits);
+        doThrow(new BaseException(ResponseCode.TOO_MANY_REQUESTS)).when(limits).summarize(anyLong());
+        mvc.perform(post(summary).header("Authorization", valid)
+                        .contentType(MediaType.APPLICATION_JSON).content("\"대화 내용\""))
+                .andExpect(status().isTooManyRequests());
+        verifyNoInteractions(estimates);
+    }
+
+    @DisplayName("견적 수정 요청이 잘못되면 기존 견적 항목을 바꾸지 않고 거부한다.")
+    @Test
+    void rejectsInvalidEstimateUpdatesWithoutReplacingExistingItems() throws Exception {
+        String valid = bearer(UserStatus.ACTIVE, Role.USER);
+        for (String json : new String[]{"{}", "{\"items\":[null]}",
+                "{\"items\":[{\"category\":\"TRUCK\",\"type\":\"BOX_5\",\"quantity\":2}]}",
+                "{\"items\":[{\"category\":\"BOX\",\"type\":\"BOX_5\",\"quantity\":-1}]}"}) {
+            mvc.perform(patch("/api/v1/estimates/42/items").header("Authorization", valid)
+                            .contentType(MediaType.APPLICATION_JSON).content(json))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(patch("/api/v1/estimates/42/furniture").header("Authorization", valid)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"furnitureId\":1}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/v1/estimates/42").header("Authorization", valid)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"startLocation\":{}}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(estimates);
+        mvc.perform(patch("/api/v1/estimates/42/items").header("Authorization", valid)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"items\":[]}"))
+                .andExpect(status().isOk());
+        verify(estimates).updateItems(eq(42L), any(), anyLong());
+    }
+
+    @DisplayName("관리자 페이지와 API 문서가 정상적으로 제공된다.")
+    @Test
+    void servesAdminAndOpenApiAfterFrameworkUpgrade() throws Exception {
+        mvc.perform(get("/admin/index.html")).andExpect(status().isOk())
+                .andExpect(header().string("X-Frame-Options", "DENY"));
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andExpect(jsonPath("$.paths").isMap());
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+    }
+
+    private String bearer(UserStatus status, Role role) {
+        UserEntity user = UserEntity.socialSignup("tester", "user@example.org", SocialProvider.GOOGLE,
+                UUID.randomUUID().toString(), status);
+        user.updateRole(role);
+        users.save(user);
+        when(sessions.isActive(eq(user.getId()), anyString())).thenReturn(true);
+        return "Bearer " + jwt.issueToken(user.getId(), role).accessToken();
+    }
 }
