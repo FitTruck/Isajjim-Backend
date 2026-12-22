@@ -51,9 +51,7 @@ public class EstimateUseCase {
     }
 
     public EstimateDetailListResponse getEstimates(Long userId) {
-        List<Estimate> estimates = estimateService.getEstimatesByUserId(userId);
-        List<EstimateDetailResponse> responses = estimates.stream().map(EstimateMapper::fromEstimate).toList();
-        return EstimateMapper.toEstimateDetailListResponse(responses);
+        return new EstimateDetailListResponse(estimateService.getEstimatesByUserId(userId));
     }
 
     public EstimateDetailResponse getDetailEstimates(Long estimateId, Long userId) {

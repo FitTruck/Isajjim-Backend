@@ -1,9 +1,6 @@
 package kr.co.isajjim.domains.estimate.application.mapper;
 
-import kr.co.isajjim.domains.estimate.application.response.AdminEstimateResponse;
-import kr.co.isajjim.domains.estimate.application.response.EstimateDetailListResponse;
 import kr.co.isajjim.domains.estimate.application.response.EstimateDetailResponse;
-import kr.co.isajjim.domains.estimate.application.response.EstimateItemListResponse;
 import kr.co.isajjim.domains.estimate.application.response.EstimateItemResponse;
 import kr.co.isajjim.domains.estimate.application.response.LocationDetailResponse;
 import kr.co.isajjim.domains.estimate.persistence.entity.Estimate;
@@ -35,6 +32,11 @@ public class EstimateMapper {
         List<EstimateItem> items = estimate.getEstimateItems();
         List<EstimateItemResponse> itemResponses = items.stream().map(EstimateMapper::fromEstimateItem).toList();
 
+        return fromEstimate(estimate, imageResponses, itemResponses);
+    }
+
+    public static EstimateDetailResponse fromEstimate(Estimate estimate, List<ImageResponse> imageResponses,
+                                                       List<EstimateItemResponse> itemResponses) {
         LocationDetail startLocation = estimate.getStartLocation();
         LocationDetail endLocation = estimate.getEndLocation();
 
@@ -76,26 +78,4 @@ public class EstimateMapper {
         );
     }
 
-    public static EstimateDetailListResponse toEstimateDetailListResponse(
-            List<EstimateDetailResponse> items
-    ) {
-        return EstimateDetailListResponse.toEstimateDetailListResponse(items);
-    }
-
-    public static AdminEstimateResponse fromEstimateForAdmin(
-            Estimate estimate
-    ) {
-        UserEntity user = estimate.getUser();
-
-        return AdminEstimateResponse.builder()
-                .estimateId(estimate.getId())
-                .userId(user.getId())
-                .userName(user.getName())
-                .userEmail(user.getEmail())
-                .aiStatus(estimate.getAiStatus())
-                .preferredMovingDate(estimate.getPreferredMovingDate())
-                .createdDate(estimate.getCreatedDate())
-                .updatedAt(estimate.getUpdatedAt())
-                .build();
-    }
 }

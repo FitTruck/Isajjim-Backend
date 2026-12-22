@@ -5,11 +5,16 @@ import kr.co.isajjim.domains.estimate.application.mapper.EstimateMapper;
 import kr.co.isajjim.domains.estimate.application.request.EstimateItemUpdateRequest;
 import kr.co.isajjim.domains.estimate.application.request.EstimateRequest;
 import kr.co.isajjim.domains.estimate.application.request.EstimateUpdateRequest;
+import kr.co.isajjim.domains.estimate.application.response.AdminEstimateResponse;
+import kr.co.isajjim.domains.estimate.application.response.EstimateDetailResponse;
+import kr.co.isajjim.domains.estimate.application.response.EstimateItemResponse;
 import kr.co.isajjim.domains.estimate.domain.constant.AIStatus;
 import kr.co.isajjim.domains.estimate.persistence.entity.Estimate;
 import kr.co.isajjim.domains.estimate.persistence.entity.EstimateItem;
 import kr.co.isajjim.domains.estimate.persistence.repository.EstimateRepository;
+import kr.co.isajjim.domains.furniture.application.dto.FurnitureResponse;
 import kr.co.isajjim.domains.image.application.mapper.ImageMapper;
+import kr.co.isajjim.domains.image.application.response.ImageResponse;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
@@ -19,7 +24,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -33,15 +41,31 @@ public class EstimateService {
                 .orElseThrow(() -> new BaseException(ResponseCode.NOT_FOUND_ESTIMATE));
     }
 
-    public Estimate getEstimateById(Long estimateId) {
-        return getDetail(estimateId);
+    public List<EstimateDetailResponse> getEstimatesByUserId(Long userId) {
+        List<Estimate> estimates = estimateRepository.findAllByUserId(userId);
+        if (estimates.isEmpty()) {
+            return List.of();
+        }
+        // 각 목록을 한 번씩 읽어 결합한다. 여러 컬렉션을 함께 조인하면 행 수가 곱해진다.
+        Map<Long, List<FurnitureResponse>> furniture = new HashMap<>();
+        for (var row : estimateRepository.findFurniture(userId)) {
+            furniture.computeIfAbsent(row.imageId(), id -> new ArrayList<>()).add(row.value());
+        }
+        Map<Long, List<ImageResponse>> images = new HashMap<>();
+        for (var row : estimateRepository.findImages(userId)) {
+            var image = new ImageResponse(row.imageId(), row.url(), furniture.getOrDefault(row.imageId(), List.of()));
+            images.computeIfAbsent(row.estimateId(), id -> new ArrayList<>()).add(image);
+        }
+        Map<Long, List<EstimateItemResponse>> items = new HashMap<>();
+        for (var row : estimateRepository.findItems(userId)) {
+            items.computeIfAbsent(row.estimateId(), id -> new ArrayList<>()).add(row.value());
+        }
+        return estimates.stream().map(estimate -> EstimateMapper.fromEstimate(estimate,
+                images.getOrDefault(estimate.getId(), List.of()), items.getOrDefault(estimate.getId(), List.of())))
+                .toList();
     }
 
-    public List<Estimate> getEstimatesByUserId(Long userId) {
-        return estimateRepository.findAllByUserId(userId);
-    }
-
-    public Page<Estimate> getList(AIStatus status, String keyword, Pageable pageable) {
+    public Page<AdminEstimateResponse> getList(AIStatus status, String keyword, Pageable pageable) {
         return estimateRepository.search(status, normalizeKeyword(keyword), pageable);
     }
 
