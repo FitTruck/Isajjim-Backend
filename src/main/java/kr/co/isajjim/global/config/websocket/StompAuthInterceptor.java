@@ -1,88 +1,94 @@
 package kr.co.isajjim.global.config.websocket;
 
 import kr.co.isajjim.global.common.Constants;
-import kr.co.isajjim.global.common.ResponseCode;
+import kr.co.isajjim.global.security.auth.CustomUserDetails;
 import kr.co.isajjim.global.security.token.JwtProvider;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
-import org.springframework.lang.NonNull;
+import org.springframework.http.HttpHeaders;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageDeliveryException;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
-import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
-import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.HashSet;
+import java.util.Set;
 
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class StompAuthInterceptor implements ChannelInterceptor {
 
+    static final String SESSION_USER = StompAuthInterceptor.class.getName() + ".user";
+    private static final String SUBSCRIPTIONS = StompAuthInterceptor.class.getName() + ".subscriptions";
+    private static final int MAX_SUBSCRIPTIONS = 64;
     private final JwtProvider jwtProvider;
-    private final Map<String, Authentication> sessionAuthMap = new ConcurrentHashMap<>();
 
     @Override
-    public Message<?> preSend(@NonNull Message<?> message, @NonNull MessageChannel channel) {
-        StompHeaderAccessor accessor = StompHeaderAccessor.wrap(message);
-        StompCommand command = accessor.getCommand();
-
-        if (StompCommand.CONNECT.equals(command)) {
-            String token = accessor.getFirstNativeHeader("Authorization");
-            if (token == null || !token.startsWith(Constants.BEARER)) {
-                throw new MessageDeliveryException(message, ResponseCode.UNAUTHORIZED.name());
+    public Message<?> preSend(Message<?> message, MessageChannel channel) {
+        // Spring의 userChangeCallback을 보존해야 이후 프레임에도 같은 사용자가 전달된다.
+        var headers = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+        if (headers == null) {
+            return message;
+        }
+        StompCommand command = headers.getCommand();
+        if (command == StompCommand.CONNECT || command == StompCommand.STOMP) {
+            var values = headers.getNativeHeader(HttpHeaders.AUTHORIZATION);
+            String value = values != null && values.size() == 1 ? values.get(0) : null;
+            headers.removeNativeHeader(HttpHeaders.AUTHORIZATION);
+            var attributes = headers.getSessionAttributes();
+            if (value == null || !value.startsWith(Constants.BEARER) || attributes == null
+                    || attributes.containsKey(SESSION_USER)) {
+                throw unauthorized();
             }
             Authentication auth;
             try {
-                auth = jwtProvider.getAuthentication(token.substring(Constants.BEARER.length()));
-            } catch (Exception e) {
-                throw new MessageDeliveryException(message, ResponseCode.UNAUTHORIZED.name());
+                auth = jwtProvider.getAuthentication(value.substring(Constants.BEARER.length()));
+            } catch (RuntimeException invalid) {
+                throw unauthorized();
             }
-            sessionAuthMap.put(accessor.getSessionId(), auth);
-            accessor.setUser(auth);
-            log.info("[WS] CONNECT sessionId={} user={}", accessor.getSessionId(), auth.getName());
-            return MessageBuilder.createMessage(message.getPayload(), accessor.getMessageHeaders());
-        }
-
-        if (StompCommand.DISCONNECT.equals(command)) {
-            log.info("[WS] DISCONNECT user={}", getUsername(accessor));
-            sessionAuthMap.remove(accessor.getSessionId());
-            return message;
-        }
-
-        // SUBSCRIBE, SEND 등 이후 명령에 simpUser를 주입해 SecurityContextHolder 연동
-        Authentication auth = sessionAuthMap.get(accessor.getSessionId());
-        if (auth != null) {
-            accessor.setUser(auth);
-            if (StompCommand.SUBSCRIBE.equals(command)) {
-                log.info("[WS] SUBSCRIBE destination={} user={}", accessor.getDestination(), auth.getName());
+            if (!(auth.getPrincipal() instanceof CustomUserDetails user) || !user.hasActiveRole()) {
+                throw unauthorized();
             }
-            if (StompCommand.SEND.equals(command)) {
-                log.info("[WS] SEND destination={} user={}", accessor.getDestination(), auth.getName());
+            headers.setUser(auth);
+            attributes.put(SESSION_USER, user);
+            attributes.put(SUBSCRIPTIONS, new Subscriptions());
+        } else if (command == StompCommand.SUBSCRIBE || command == StompCommand.SEND) {
+            if (!(headers.getUser() instanceof Authentication auth)
+                    || !(auth.getPrincipal() instanceof CustomUserDetails user)
+                    || !jwtProvider.isActive(user)) {
+                throw unauthorized();
             }
-            return MessageBuilder.createMessage(message.getPayload(), accessor.getMessageHeaders());
         }
-
+        if (command == StompCommand.SUBSCRIBE || command == StompCommand.UNSUBSCRIBE) {
+            var attributes = headers.getSessionAttributes();
+            if (attributes == null || !(attributes.get(SUBSCRIPTIONS) instanceof Subscriptions subscriptions)) {
+                throw unauthorized();
+            }
+            subscriptions.update(headers.getSubscriptionId(), command);
+        }
         return message;
     }
 
-    @EventListener
-    public void handleSessionDisconnect(SessionDisconnectEvent event) {
-        String sessionId = event.getSessionId();
-        Authentication auth = sessionAuthMap.remove(sessionId);
-        log.info("[WS] SESSION CLOSED sessionId={} user={}", sessionId,
-                auth != null ? auth.getName() : "unknown");
+    private static final class Subscriptions {
+        private final Set<String> ids = new HashSet<>();
+
+        synchronized void update(String id, StompCommand command) {
+            if (id == null || id.isBlank() || id.length() > 128) {
+                throw new MessageDeliveryException("Invalid subscription id");
+            }
+            if (command == StompCommand.UNSUBSCRIBE) {
+                ids.remove(id);
+            } else if (ids.size() >= MAX_SUBSCRIPTIONS || !ids.add(id)) {
+                throw new MessageDeliveryException("Invalid subscription");
+            }
+        }
     }
 
-    private String getUsername(StompHeaderAccessor accessor) {
-        Authentication auth = sessionAuthMap.get(accessor.getSessionId());
-        return auth != null ? auth.getName() : "unknown";
+    private MessageDeliveryException unauthorized() {
+        return new MessageDeliveryException("401 Unauthorized");
     }
 }
