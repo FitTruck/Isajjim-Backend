@@ -4,42 +4,52 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import kr.co.isajjim.global.common.ResponseCode;
+import kr.co.isajjim.global.exception.BaseException;
 import kr.co.isajjim.global.security.token.JwtProvider;
+import kr.co.isajjim.global.utils.ResponseUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 
 import static kr.co.isajjim.global.common.Constants.BEARER;
 
-@Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtProvider jwtProvider;
+    private final ObjectMapper mapper;
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-        // 요청 헤더에서 토큰 추출
-        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-
-        // Whitelist 접근 또는 401 응답 (http.authorizeHttpRequests에서 처리)
-        if (!StringUtils.hasText(header) || !header.startsWith(BEARER)) {
-            filterChain.doFilter(request, response);
-            return;
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        var headers = request.getHeaders(HttpHeaders.AUTHORIZATION);
+        if (headers.hasMoreElements()) {
+            String value = headers.nextElement();
+            if (headers.hasMoreElements() || value.contains(",") || !value.startsWith(BEARER)) {
+                ResponseUtil.responseError(response, mapper, ResponseCode.INVALID_HEADER);
+                return;
+            }
+            try {
+                var auth = jwtProvider.getAuthentication(value.substring(BEARER.length()));
+                var context = SecurityContextHolder.createEmptyContext();
+                context.setAuthentication(auth);
+                SecurityContextHolder.setContext(context);
+            } catch (BaseException e) {
+                ResponseUtil.responseError(response, mapper, e.getResponseCode());
+                return;
+            } catch (DataAccessException | CannotCreateTransactionException unavailable) {
+                // 저장소 장애를 로그인 만료로 응답하면 클라이언트가 토큰 재발급을 반복한다.
+                ResponseUtil.responseError(response, mapper, ResponseCode.SERVICE_UNAVAILABLE);
+                return;
+            }
         }
-
-        String token = header.substring(BEARER.length());
-
-        // Provider에게 토큰 유효성 검사 및 인증 객체 생성 책임을 위임
-        Authentication authentication = jwtProvider.getAuthentication(token);
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-
-        filterChain.doFilter(request, response);
+        chain.doFilter(request, response);
     }
 }

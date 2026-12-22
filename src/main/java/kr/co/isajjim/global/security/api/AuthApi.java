@@ -64,7 +64,7 @@ public interface AuthApi {
 
     @Operation(
             summary = "로그아웃",
-            description = "(Nullable) refreshToken 전송 시 서버에서 폐기합니다."
+            description = "현재 액세스 토큰에 연결된 세션과 리프레시 토큰을 폐기합니다."
     )
     @ApiResponseExplanations(
             success = @ApiSuccessResponseExplanation(
@@ -72,7 +72,6 @@ public interface AuthApi {
             )
     )
     ResponseEntity<ApiResponse<Void>> logOut(
-            @RequestParam(required = false) String refreshToken,
             @AuthenticationPrincipal CustomUserDetails user
     );
 }
