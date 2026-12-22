@@ -92,6 +92,7 @@ infra:
     krw-per-credit: ${TOSS_KRW_PER_CREDIT:1}
 
 oauth2:
+  legacy-web-query: ${OAUTH2_LEGACY_WEB_QUERY:false}
   allowed-redirect-uris:
     - http://localhost:8081
     - https://localhost:8081

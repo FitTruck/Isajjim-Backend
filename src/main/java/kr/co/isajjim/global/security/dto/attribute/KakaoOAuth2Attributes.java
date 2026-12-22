@@ -10,7 +10,7 @@ public class KakaoOAuth2Attributes extends OAuth2Attributes {
 
     public KakaoOAuth2Attributes(final Map<String, Object> attributes, final String userNameAttributeKey) {
         super(attributes, userNameAttributeKey);
-        kakaoAttributes = (Map<String, Object>) attributes.get("kakao_account");
+        kakaoAttributes = objectMap(attributes.get("kakao_account"));
     }
 
     @Override
@@ -20,11 +20,11 @@ public class KakaoOAuth2Attributes extends OAuth2Attributes {
 
     @Override
     public String getEmail() {
-        return String.valueOf(kakaoAttributes.get("email"));
+        return text(kakaoAttributes.get("email"), null);
     }
 
     @Override
     public String getName() {
-        return String.valueOf(((Map<String, Object>) kakaoAttributes.get("profile")).get("nickname"));
+        return text(objectMap(kakaoAttributes.get("profile")).get("nickname"), "User");
     }
 }
