@@ -101,13 +101,13 @@ oauth2:
   client:
     provider:
       google:
-        jwks-uri: https://www.googleapis.com
+        jwks-uri: https://www.googleapis.com/oauth2/v3/certs
         secret: ${GOOGLE_CLIENT_ID}
         client-secret: ${GOOGLE_CLIENT_SECRET}
         issuer: https://accounts.google.com
       kakao:
-        jwks-uri: https://kauth.kakao.com
-        secret: ${KAKAO_SECRET}
+        jwks-uri: https://kauth.kakao.com/.well-known/jwks.json
+        secret: ${KAKAO_SECRET:${KAKAO_CLIENT_ID}}
         issuer: https://kauth.kakao.com
 
 # DB 제약 위반에 포함될 수 있는 실제 입력값은 기록하지 않는다.

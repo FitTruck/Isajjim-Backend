@@ -22,7 +22,8 @@ public class NaverAuthClient {
                 .header("Authorization", "Bearer " + accessToken)
                 .retrieve()
                 .onStatus(HttpStatusCode::isError, (req, res) -> {
-                    throw new BaseException(ResponseCode.INTERNAL_SERVER_ERROR);
+                    throw new BaseException(res.getStatusCode().is4xxClientError()
+                            ? ResponseCode.INVALID_JWT_TOKEN : ResponseCode.INTERNAL_SERVER_ERROR);
                 })
                 .body(NaverUserInfoResponse.class);
     }
