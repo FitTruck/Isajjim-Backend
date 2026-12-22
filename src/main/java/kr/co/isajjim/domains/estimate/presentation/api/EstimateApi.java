@@ -37,6 +37,7 @@ public interface EstimateApi {
                     description = "생성 성공"
             ),
             errors = {
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.INVALID_FILE_URL),
                     @ApiErrorResponseExplanation(exceptionCode = ResponseCode.TOO_MANY_REQUESTS)
             }
     )

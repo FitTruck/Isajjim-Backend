@@ -49,6 +49,11 @@ public enum ResponseCode {
     INVALID_FURNITURE_ESTIMATE_ASSOCIATION(HttpStatus.BAD_REQUEST, "FURNITURE-002", "가구가 해당 견적서에 해당하지 않습니다."),
 
 
+    /*    File    */
+    INVALID_FILE_NAME(HttpStatus.BAD_REQUEST, "FILE-001", "파일 이름이 올바르지 않습니다. 확장자가 있는 파일 이름을 보내주세요."),
+    UNSUPPORTED_FILE_TYPE(HttpStatus.BAD_REQUEST, "FILE-002", "지원하지 않는 파일 형식입니다. (jpg, jpeg, png, webp, heic, heif, gif, avif)"),
+    INVALID_FILE_URL(HttpStatus.BAD_REQUEST, "FILE-003", "업로드한 파일을 확인할 수 없습니다. 다시 업로드해주세요."),
+
     /*    CHAT    */
     NOT_FOUND_CHAT_ROOM(HttpStatus.NOT_FOUND, "CHAT-001", "채팅방을 찾을 수 없습니다."),
     CHAT_ROOM_ACCESS_DENIED(HttpStatus.FORBIDDEN, "CHAT-002", "채팅방에 접근 권한이 없습니다."),

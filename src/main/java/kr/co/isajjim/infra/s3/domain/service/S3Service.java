@@ -18,6 +18,7 @@ import java.net.URL;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -58,11 +59,11 @@ public class S3Service {
     public String createKey(String fileName, S3Folder folder, Long userId) {
         var match = FILE_NAME.matcher(fileName);
         if (!match.matches()) {
-            throw new BaseException(ResponseCode.INVALID_METHOD_ARGUMENT);
+            throw new BaseException(ResponseCode.INVALID_FILE_NAME);
         }
         String extension = match.group(1).toLowerCase(Locale.ROOT);
         if (!CONTENT_TYPES.containsKey(extension)) {
-            throw new BaseException(ResponseCode.INVALID_METHOD_ARGUMENT);
+            throw new BaseException(ResponseCode.UNSUPPORTED_FILE_TYPE);
         }
         return prefix(folder, userId) + UUID.randomUUID() + "." + extension;
     }
@@ -84,9 +85,11 @@ public class S3Service {
         return baseUrl + key;
     }
 
+    // 다른 사용자의 파일인지, 다른 용도의 파일인지, 형식이 잘못됐는지는 구분하지 않는다.
+    // 구분하면 응답만으로 다른 사용자의 파일이 있는지 알아낼 수 있다.
     public void validateFileUrl(String fileUrl, S3Folder folder, Long userId) {
         if (!isOwnedFile(fileUrl, folder, userId)) {
-            throw new BaseException(ResponseCode.INVALID_METHOD_ARGUMENT);
+            throw new BaseException(ResponseCode.INVALID_FILE_URL);
         }
     }
 
@@ -108,6 +111,10 @@ public class S3Service {
         }
         var match = OBJECT_NAME.matcher(url).region(expected.length(), url.length());
         return match.matches() && CONTENT_TYPES.containsKey(match.group(1));
+    }
+
+    static Set<String> supportedExtensions() {
+        return CONTENT_TYPES.keySet();
     }
 
     private String prefix(S3Folder folder, Long userId) {

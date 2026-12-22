@@ -66,7 +66,10 @@ public interface UserApi {
     @ApiResponseExplanations(
             success = @ApiSuccessResponseExplanation(
                     description = "저장 성공"
-            )
+            ),
+            errors = {
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.INVALID_FILE_URL)
+            }
     )
     ResponseEntity<ApiResponse<Void>> updateProfileImage(
             @RequestBody @Valid ProfileImageRequest request,

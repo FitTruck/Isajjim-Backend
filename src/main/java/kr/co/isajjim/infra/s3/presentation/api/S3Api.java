@@ -29,6 +29,8 @@ public interface S3Api {
                     description = "발급 성공"
             ),
             errors = {
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.INVALID_FILE_NAME),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.UNSUPPORTED_FILE_TYPE),
                     @ApiErrorResponseExplanation(exceptionCode = ResponseCode.TOO_MANY_REQUESTS)
             }
     )
