@@ -1,27 +1,27 @@
 package kr.co.isajjim.global.utils;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
-import org.springframework.security.jackson2.SecurityJackson2Modules;
+import org.springframework.security.jackson.SecurityJacksonModules;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
 import java.util.Base64;
 import java.util.Optional;
 
 @Component
 public class CookieUtils {
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
-    public CookieUtils(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper.copy()
-                .registerModules(SecurityJackson2Modules.getModules(getClass().getClassLoader()));
+    public CookieUtils(JsonMapper objectMapper) {
+        this.objectMapper = objectMapper.rebuild()
+                .addModules(SecurityJacksonModules.getModules(getClass().getClassLoader()))
+                .build();
     }
 
     public Optional<Cookie> getCookie(HttpServletRequest request, String name) {
@@ -72,7 +72,7 @@ public class CookieUtils {
         try {
             return Base64.getUrlEncoder().withoutPadding()
                     .encodeToString(objectMapper.writeValueAsBytes(object));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("쿠키 직렬화 실패", e);
         }
     }
@@ -81,7 +81,7 @@ public class CookieUtils {
         try {
             byte[] decodedBytes = Base64.getUrlDecoder().decode(cookie.getValue());
             return objectMapper.readValue(decodedBytes, cls);
-        } catch (IOException e) {
+        } catch (JacksonException | IllegalArgumentException e) {
             throw new IllegalArgumentException("쿠키 역직렬화 실패", e);
         }
     }

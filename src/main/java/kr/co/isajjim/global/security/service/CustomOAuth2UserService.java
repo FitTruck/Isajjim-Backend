@@ -1,6 +1,6 @@
 package kr.co.isajjim.global.security.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import kr.co.isajjim.domains.user.domain.constant.UserStatus;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.domains.user.persistence.repository.UserRepository;
