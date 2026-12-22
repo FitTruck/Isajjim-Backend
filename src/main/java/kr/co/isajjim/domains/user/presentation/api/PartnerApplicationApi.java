@@ -48,7 +48,8 @@ public interface PartnerApplicationApi {
             ),
             errors = {
                     @ApiErrorResponseExplanation(exceptionCode = ResponseCode.FORBIDDEN),
-                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.DUPLICATE_PARTNER_APPLICATION)
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.DUPLICATE_PARTNER_APPLICATION),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.INVALID_FILE_URL)
             }
     )
     ResponseEntity<ApiResponse<PartnerProfileResponse>> apply(
@@ -67,7 +68,8 @@ public interface PartnerApplicationApi {
             ),
             errors = {
                     @ApiErrorResponseExplanation(exceptionCode = ResponseCode.FORBIDDEN),
-                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.NOT_FOUND_PARTNER_PROFILE)
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.NOT_FOUND_PARTNER_PROFILE),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.INVALID_FILE_URL)
             }
     )
     ResponseEntity<ApiResponse<PartnerProfileResponse>> update(
