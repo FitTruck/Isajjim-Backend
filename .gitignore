@@ -37,4 +37,11 @@ out/
 .vscode/
 
 .env
+.env.*
+!.env.example
 firebaseKey.json
+configs/certbot/
+configs/nginx/service-url.inc
+*.pem
+*.p12
+*.key
