@@ -135,6 +135,8 @@ auth:
 limits:
   sessions-per-user: ${LIMITS_SESSIONS_PER_USER:32}
   analysis-images-per-minute: ${LIMITS_ANALYSIS_IMAGES_PER_MINUTE:100}
+  # 이 시간 안에 AI 결과가 오지 않은 견적은 FAILED로 끝낸다.
+  analysis-timeout: ${LIMITS_ANALYSIS_TIMEOUT:10m}
   uploads-per-minute: ${LIMITS_UPLOADS_PER_MINUTE:200}
   summaries-per-minute: ${LIMITS_SUMMARIES_PER_MINUTE:10}
   concurrent-summaries: ${LIMITS_CONCURRENT_SUMMARIES:8}
