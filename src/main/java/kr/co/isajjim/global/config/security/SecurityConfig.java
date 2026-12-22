@@ -10,6 +10,7 @@ import kr.co.isajjim.global.security.token.JwtProvider;
 import kr.co.isajjim.global.security.handler.OAuth2FailureHandler;
 import kr.co.isajjim.global.security.handler.OAuth2SuccessHandler;
 import kr.co.isajjim.global.security.service.CustomOAuth2UserService;
+import kr.co.isajjim.global.security.properties.OAuth2RedirectProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Bean;
@@ -18,7 +19,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -38,6 +39,7 @@ import static kr.co.isajjim.global.common.Constants.WHITELIST;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    private final OAuth2RedirectProperties redirects;
     private final JwtProvider jwtProvider;
     private final ObjectMapper mapper;
     private final CustomOAuth2UserService customOAuth2UserService;
@@ -55,7 +57,8 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(AbstractHttpConfigurer::disable)
-                .headers(header -> header.frameOptions(HeadersConfigurer.FrameOptionsConfig::disable))
+                .headers(headers -> headers.referrerPolicy(policy ->
+                        policy.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
@@ -89,14 +92,9 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(List.of(
-                "https://isajjim.kro.kr",
-                "https://dev.isajjim.kro.kr",
-                "http://localhost:*",
-                "null"
-        ));
+        configuration.setAllowedOrigins(redirects.webOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"));
-        configuration.setAllowCredentials(true);
+        configuration.setMaxAge(600L);
         configuration.setAllowedHeaders(List.of("Authorization", "Cache-Control", "Content-Type"));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
