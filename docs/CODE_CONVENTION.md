@@ -282,13 +282,6 @@ public ApplicationResponse<TicketResponse> createTicket(...) {
 
 ## 5. HTTP Status 코드
 
-아래를 제외한 HttpStatus는 사용하지 않습니다. 성공 시에는 무조건 `200`을 반환합니다.
+성공 시에는 무조건 `200`을 반환합니다.
 
-| Code | 의미 | 예시 |
-| --- | --- | --- |
-| `200` | `OK` 성공 | - |
-| `400` | `BAD_REQUEST` 잘못된 요청이나 문법 | ticketId를 빈 문자열로 요청함 |
-| `401` | `UNAUTHORIZED` 인증되지 않은 접근 | JWT 없이 요청함 |
-| `403` | `FORBIDDEN` 권한 문제 | 다른 사용자의 티켓 ticketId로 요청함 |
-| `404` | `NOT_FOUND` 존재하지 않는 객체 | 해당 ticketId를 가진 티켓이 존재하지 않음 |
-| `409` | `CONFLICT` 현재 상태와 충돌 | 중복 닉네임으로 회원 등록 요청 / 현재 티켓 상태에서 불가능한 작업 요청 |
+실패 시에는 `global/common/ResponseCode`에 정의된 상태 코드만 사용합니다. 새 상태 코드가 필요하면 문서가 아니라 `ResponseCode`에 항목을 추가합니다.

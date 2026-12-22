@@ -50,12 +50,15 @@ public record ApiResponse<T>(
             String message
     ) {
 
+        private static final int MAX_FIELD_ERRORS = 20;
+
         private static FieldErrorDetail of(final FieldError fieldError) {
             return new FieldErrorDetail(fieldError.getField(), fieldError.getDefaultMessage());
         }
 
         private static List<FieldErrorDetail> of(final List<FieldError> fieldErrors) {
             return fieldErrors.stream()
+                    .limit(MAX_FIELD_ERRORS)
                     .map(FieldErrorDetail::of)
                     .collect(Collectors.toList());
         }
