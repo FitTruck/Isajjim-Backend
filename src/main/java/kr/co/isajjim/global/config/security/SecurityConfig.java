@@ -39,6 +39,7 @@ import static kr.co.isajjim.global.common.Constants.WHITELIST;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    private final CallbackAuthorization callbackAuthorization;
     private final OAuth2RedirectProperties redirects;
     private final JwtProvider jwtProvider;
     private final ObjectMapper mapper;
@@ -64,6 +65,7 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/estimates/*/callback").access(callbackAuthorization)
                         .requestMatchers(HttpMethod.POST, "/api/v1/users/reissue", "/api/v1/auth/oauth/register").permitAll()
                         .requestMatchers(WHITELIST).permitAll()
                         .requestMatchers("/api/v1/auth/agree-terms", "/api/v1/auth/logout", "/api/v1/users/withdrawal")

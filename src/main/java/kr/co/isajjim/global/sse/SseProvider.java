@@ -1,60 +1,59 @@
 package kr.co.isajjim.global.sse;
 
+import kr.co.isajjim.global.common.ResponseCode;
+import kr.co.isajjim.global.exception.BaseException;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
-import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class SseProvider {
 
-    private static final Long DEFAULT_TIMEOUT = 10 * 60 * 1000L;
-    private static final String DEFAULT_EVENT_NAME = "sse";
-    private static final String DEFAULT_EVENT_CREATED = "EventStream Created.";
+    private static final long DEFAULT_TIMEOUT = 10 * 60 * 1000L;
+    private final AtomicLong eventSequence = new AtomicLong();
+    private final EmitterRepository repository;
 
-    private final EmitterRepository emitterRepository;
-
-    public SseEmitter createEmitter(String key) {
-        String emitterId = makeTimeIncludeId(key);
+    public SseEmitter createEmitter(Long estimateId) {
         SseEmitter emitter = new SseEmitter(DEFAULT_TIMEOUT);
-        emitterRepository.save(emitterId, emitter);
+        Runnable remove = () -> repository.remove(estimateId, emitter);
+        emitter.onCompletion(remove);
+        emitter.onTimeout(remove);
+        emitter.onError(error -> remove.run());
 
-        emitter.onCompletion(() -> emitterRepository.deleteById(emitterId));
-        emitter.onTimeout(() -> emitterRepository.deleteById(emitterId));
-        emitter.onError((e) -> emitterRepository.deleteById(emitterId));
-
-        // 503 에러를 방지하기 위한 더미 이벤트 전송
-        // 연결이 이뤄진 후 하나의 데이터도 전송되지 않는다면, 유효 시간이 끝나면 503이 응답되는 문제가 있음.
-        sendToClient(emitter, emitterId, DEFAULT_EVENT_CREATED);
-
+        // 등록보다 먼저 초기 이벤트를 준비해야 완료 알림이 먼저 도착하지 않는다.
+        try {
+            send(emitter, estimateId, "EventStream Created.");
+        } catch (IOException | IllegalStateException e) {
+            throw new BaseException(ResponseCode.INTERNAL_SERVER_ERROR);
+        }
+        repository.add(estimateId, emitter);
         return emitter;
     }
 
-    public void sendEvent(String key, Object data) {
-        Map<String, SseEmitter> emitters = emitterRepository.findAllEmitterStartWithByEstimateId(key);
-        emitters.forEach((id, emitter) -> sendToClient(emitter, id, data));
+    public void discard(Long estimateId, SseEmitter emitter) {
+        repository.remove(estimateId, emitter);
+        emitter.complete();
     }
 
-    //===== HELPER METHOD =====
-    private void sendToClient(SseEmitter emitter, String id, Object data) {
-        try {
-            emitter.send(SseEmitter.event()
-                    .id(id)
-                    .name(SseProvider.DEFAULT_EVENT_NAME)
-                    .data(data)
-            );
-        } catch (IOException e) {
-            emitterRepository.deleteById(id);
-            log.warn("SSE Connection Disconnected. id: {}", id);
+    public void complete(Long estimateId, String status) {
+        for (SseEmitter emitter : repository.drain(estimateId)) {
+            try {
+                send(emitter, estimateId, status);
+                emitter.complete();
+            } catch (IOException | IllegalStateException ignored) {
+                // 컨테이너가 연결 종료를 처리한다. 나머지 구독자에게 계속 전송한다.
+            }
         }
     }
 
-    private String makeTimeIncludeId(String key) {
-        return key + ":" + System.currentTimeMillis();
+    private void send(SseEmitter emitter, Long estimateId, String data) throws IOException {
+        emitter.send(SseEmitter.event()
+                .id(estimateId + ":" + eventSequence.incrementAndGet())
+                .name("sse")
+                .data(data));
     }
 }
