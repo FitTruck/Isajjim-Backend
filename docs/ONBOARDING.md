@@ -62,23 +62,24 @@ git push origin feat/mail-function
 
 ## 3. 배포 전략
 
-**`dev` 푸시 또는 릴리스 태그 발행 전에 [배포 전 필수 사항](RUNBOOK.md)을 완료합니다.** 웹·AI 호환 패치와 DB 이관은 자동으로 수행되지 않습니다.
+**`dev` 푸시 전에 [배포 전 필수 사항](RUNBOOK.md)을 완료합니다.** 웹·AI 호환 패치와 DB 이관은 자동으로 수행되지 않습니다.
 
 아래는 GitHub Actions의 배포 흐름입니다. [Cloud Build와 단일 VM 배포](RUNBOOK.md#cloud-build와-단일-vm)는 별도의 설정을 사용합니다.
 
 - `ci.yml`은 대상 커밋을 체크아웃하고 릴리스 태그의 main 포함 여부를 검사합니다. JDK 17과 테스트용 Redis로 빌드한 뒤 멀티플랫폼 이미지를 GHCR에 올리고 다이제스트를 전달합니다.
 - `cd.yml`은 `dev` 브랜치 또는 `v*.*.*` 태그를 푸시할 때 시작합니다.
   - `ci.yml`에서 전달한 이미지 다이제스트로 배포 버전을 고정합니다.
-  - `dev` 푸시는 GitHub 환경 `dev`에, `main`에 포함된 릴리스 태그 푸시는 GitHub 환경 `main`에 배포합니다. 두 환경 모두 Spring 프로필은 `SPRING_PROFILE`로 지정하며 기본값은 `dev`입니다.
-  - 배포 시 `.env`/`firebaseKey.json`을 GitHub Secrets(`ENV`, `FIREBASE_KEY`, base64 인코딩)에서 복원해 서버로 SCP 전송 후 `scripts/deploy.sh` 실행 (docker-compose 기반)
+  - `dev` 푸시만 AWS EC2 서버에 배포합니다. 릴리스 태그는 이미지만 만듭니다.
+  - 이미지를 AWS 저장소(ECR)로 복사한 뒤, SSH 대신 AWS SSM으로 서버에 배포 명령을 보냅니다. 서버는 해당 커밋의 소스를 내려받아 `scripts/deploy-ec2.sh`를 실행하고, 이 스크립트가 `scripts/deploy.sh`로 컨테이너를 전환합니다.
+  - `.env`와 `firebaseKey.json`은 서버에만 있으며 배포할 때 덮어쓰지 않습니다.
 
-**릴리즈 절차 (main 배포):**
+**릴리즈 절차:**
 ```bash
 git checkout main
 git pull origin main
 git tag -a v1.0.0 -m "Release version 1.0.0"
 git push origin v1.0.0
-# cd.yml이 태그를 감지해 GitHub 환경 main에 배포
+# cd.yml이 태그를 감지해 이미지를 만든다 (서버 배포는 하지 않는다)
 
 # 이후 dev에 main 변경사항 sync
 git checkout dev

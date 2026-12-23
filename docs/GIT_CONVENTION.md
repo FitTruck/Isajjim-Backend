@@ -25,7 +25,7 @@ git checkout main
 git pull origin main
 git tag -a v1.0.0 -m "Release version 1.0.0"
 git push origin v1.0.0
-# -> cd.yml이 tag 감지 -> prod 배포
+# -> cd.yml이 tag 감지 -> 이미지 생성 (서버 배포는 dev만)
 
 # dev에 main sync (merge commit 반영)
 git checkout dev

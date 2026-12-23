@@ -8,7 +8,7 @@
 
 ## 1. 공통 준비
 
-- [ ] **배포 버전과 복구 기준을 기록한다.** 현재 앱 이미지와 설정 버전, 활성 컨테이너, 대상 DB, 백업 위치를 남긴다. 비밀 값은 기록하지 않는다. GitHub Actions는 `dev` 푸시 또는 릴리스 태그에서 자동으로 시작하므로 그 전에 준비한다.
+- [ ] **배포 버전과 복구 기준을 기록한다.** 현재 앱 이미지와 설정 버전, 활성 컨테이너, 대상 DB, 백업 위치를 남긴다. 비밀 값은 기록하지 않는다. GitHub Actions 배포는 `dev` 푸시에서 자동으로 시작하므로 그 전에 준비한다.
 - [ ] **기존 `APP_ENCRYPTION_KEY`를 보존한다.** 기존 소셜 토큰을 읽을 수 있는지 이관용 복사본에서 확인한다. 키를 바꾸려면 이전 키로 복호화하고 새 키로 재암호화하는 이관이 필요하다.
 - [ ] **`JWT_SECRET`을 교체한다.** 독립적인 32바이트 이상의 난수로 준비한다. 이전 배포 파일에 노출된 자격 증명을 사용했다면 폐기·교체한다. 새 JWT에 발급자·토큰 종류·세션 ID가 필요하므로 사용자에게 **한 번의 재로그인**을 공지한다.
 - [ ] **MySQL 8과 Redis 6.2 이상을 확인한다.** 새 앱에서 두 저장소에 접속할 수 있어야 한다. Compose에서 두 앱 인스턴스가 같은 Redis를 사용하도록 설정한다. 기존 세션 키를 일괄 삭제하지 않는다.
@@ -21,8 +21,8 @@
 
 ### GitHub Actions와 Docker Compose
 
-- [ ] [CI](../.github/workflows/ci.yml)와 [CD](../.github/workflows/cd.yml)의 대상 환경을 확인한다. `dev` 푸시는 GitHub 환경 `dev`, `main`에 포함된 릴리스 태그는 환경 `main`을 쓴다. Spring 프로필 변수 `SPRING_PROFILE`은 별도이며 기본값은 `dev`다.
-- [ ] `ENV`와 `FIREBASE_KEY`에 각각 Base64로 인코딩한 환경 파일과 서비스 계정 JSON을 준비한다. `PROJECT_PATH`, `HOST`, `PORT`, `USERNAME`, SSH 인증 설정을 확인한다. `HOST`는 Nginx 서버 이름과 인증서 경로에도 쓰인다.
+- [ ] [CI](../.github/workflows/ci.yml)와 [CD](../.github/workflows/cd.yml)의 대상을 확인한다. `dev` 푸시만 AWS EC2 서버 한 대에 배포하고, 릴리스 태그는 이미지만 만든다. AWS 권한과 배포 명령은 `Isajjim-Infra` 저장소의 Terraform이 만든다. 저장소 변수 `AWS_DEPLOY_ROLE_ARN`, `AWS_INSTANCE_ID`, `ECR_REPOSITORY_URL`에 Terraform 출력값을 등록해야 배포가 켜진다. 등록 전에는 건너뛴다.
+- [ ] 서버의 배포 폴더에 `.env`와 `configs/firebaseKey.json`을 직접 준비하고 Nginx를 켜 둔다. 비밀 값은 서버에만 두며, 설정을 바꿀 때도 서버에서 고친다. [배포 스크립트](../scripts/deploy-ec2.sh)는 `.env`에서 `BACKEND_IMAGE`만 바꾸고, 실패하면 이전 설정 파일로 되돌린다. API 도메인은 Terraform 변수로 정한다.
 - [ ] [Compose](../docker-compose.yml)와 [Nginx](../configs/nginx/default.conf)의 TLS 인증서, 읽기 전용 마운트, 루프백 포트, 기존 `service-url.inc`의 활성 대상을 확인한다. 기존 Nginx의 마운트가 바뀌었다면 별도로 반영한다. [전환 스크립트](../scripts/deploy.sh)는 기존 Nginx 설정을 다시 읽고 공용 Redis는 교체하지 않는다.
 
 ### EC2 한 대에 함께 두기
@@ -30,10 +30,10 @@
 앱, MySQL, Redis, Nginx를 메모리 2GB 서버 한 대(`t4g.small`, Ubuntu 24.04, 스왑 2GB)에 둔다. 위의 GitHub Actions 경로로 배포하며 처음 한 번만 아래를 준비한다.
 
 - [ ] API 도메인의 DNS A 레코드가 서버의 고정 IP를 가리키고, 보안 그룹이 80·443 포트를 연다.
-- [ ] 배포 폴더의 `server.env`에 `AI_MODE=gemini`, `DEV_DB_URL=jdbc:mysql://mysql:3306/isajjim`, `JAVA_TOOL_OPTIONS=-Xmx512m`을 설정한다. 배포할 때마다 바뀌는 `.env`와 달리 그대로 남고, 같은 이름이면 이 파일이 우선한다. 배포할 때는 두 앱이 잠시 함께 돌기 때문에 힙 크기를 고정한다.
+- [ ] 배포 폴더의 `server.env`에 `AI_MODE=gemini`, `DEV_DB_URL=jdbc:mysql://mysql:3306/isajjim`, `JAVA_TOOL_OPTIONS=-Xmx512m`을 설정한다. 이 서버만의 설정을 두는 파일이며, `.env`에 같은 이름이 있으면 이 파일이 우선한다. 배포할 때는 두 앱이 잠시 함께 돌기 때문에 힙 크기를 고정한다.
 - [ ] 같은 `server.env`에 `DEV_DB_USERNAME`과 `DEV_DB_PASSWORD`도 정하고 `docker compose --env-file .env --env-file server.env --profile db up -d mysql`로 DB를 켠다. DB 계정은 이때 한 번만 만들어진다. 빈 DB는 [첫 배포에서만](#4-mysql-이관) 스키마를 만든다.
 - [ ] 인증서를 `configs/certbot/conf`에 발급한다. 최초 발급은 Nginx를 켜기 전에 `certbot certonly --standalone`으로 한다. Nginx 설정이 읽는 `options-ssl-nginx.conf`와 `ssl-dhparams.pem`도 같은 폴더에 둔다.
-- [ ] API 주소가 둘 이상이면 GitHub 변수 `NGINX_ALIASES`에 추가 주소를 띄어쓰기로 나눠 적는다. Nginx는 `HOST` 이름의 인증서 하나만 읽으므로, 추가 주소의 DNS가 이 서버를 가리킨 뒤 `certbot certonly --webroot -w /var/www/certbot --cert-name <HOST> --expand -d <HOST> -d <추가 주소>`로 같은 인증서에 넣고 Nginx를 다시 읽힌다. 소셜 로그인 콜백도 주소마다 등록한다. `kro.kr`은 모든 사용자가 Let's Encrypt 발급 한도(주 50개)를 나눠 쓰므로 새 발급이 몇 시간 밀릴 수 있다.
+- [ ] API 주소가 둘 이상이면 `Isajjim-Infra`의 Terraform 변수 `nginx_aliases`에 추가 주소를 적고 적용한다. Nginx는 `nginx_host` 이름의 인증서 하나만 읽으므로, 추가 주소의 DNS가 이 서버를 가리킨 뒤 `certbot certonly --webroot -w /var/www/certbot --cert-name <nginx_host> --expand -d <nginx_host> -d <추가 주소>`로 같은 인증서에 넣고 Nginx를 다시 읽힌다. 소셜 로그인 콜백도 주소마다 등록한다. `kro.kr`은 모든 사용자가 Let's Encrypt 발급 한도(주 50개)를 나눠 쓰므로 새 발급이 몇 시간 밀릴 수 있다.
 - [ ] MySQL 데이터는 이 서버의 `mysql-data` 볼륨에만 있다. 정기적으로 `mysqldump`를 서버 밖에 보관한다.
 
 ### Cloud Build와 단일 VM
