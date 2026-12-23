@@ -99,7 +99,21 @@ public enum FurnitureLabel {
     SINK,
     KITCHEN_SINK,
     WASHBASIN,
-    FIREPLACE;
+    FIREPLACE,
+    CLOTHING;
+
+    /** 새 견적에서 기본적으로 집에 남겨 두는 설비. 실제 운반 여부는 저장된 수량을 따른다. */
+    public boolean isFixedFixture() {
+        return switch (this) {
+            case BATHTUB, TOILET, WASHBASIN, SINK, KITCHEN_SINK, WATER_HEATER, FIREPLACE -> true;
+            default -> false;
+        };
+    }
+
+    /** OWLv2 may use either light label in a cropped view of the same fixture. */
+    public FurnitureLabel matchKind() {
+        return this == TABLE_LAMP ? LAMP : this;
+    }
 
     @JsonCreator
     public static FurnitureLabel from(String value) {

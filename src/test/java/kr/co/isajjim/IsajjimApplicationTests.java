@@ -156,6 +156,34 @@ class IsajjimApplicationTests {
         verify(estimates, times(2)).saveFurnitureList(eq(123L), any(AIAnalysisResponse.class));
     }
 
+    @DisplayName("AI 콜백은 사진 연결과 의류 추정 필드를 받고, 서로 맞지 않는 값은 거부한다.")
+    @Test
+    void callbackAcceptsLinkedClothingAndRejectsInconsistentEvidence() throws Exception {
+        String payload = """
+                {"results":[{"image_id":11,"objects":[
+                  {"label":"clothing","object_id":"11:0","match_method":"ORIGINAL",
+                  "center_x":160.4,"center_y":152.8,"bbox_xyxy":[10.4,50.4,310.4,255.2],
+                  "confidence":0.93,"measurement_status":"ESTIMATED",
+                  "clothing":{"model":"dan5-v1-post-v1","dan5":0.47,"post5":0.52736}}
+                ]}]}
+                """;
+        mvc.perform(post(CALLBACK).header("X-Internal-Token", SECRET)
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk());
+        for (String input : new String[]{
+                payload.replace("0.52736", "0"), payload.replace("0.47", "-1"),
+                payload.replace("0.93", "1.1"), payload.replace("310.4", "5"),
+                payload.replace("ESTIMATED", "MEASURED"), payload.replace("ORIGINAL", "UNRELATED"),
+                payload.replace("\"label\":\"clothing\"", "\"label\":\"sofa\""),
+                payload.replace("\"11:0\"", "null"), payload.replace("0.47", "0.00000001"),
+        }) {
+            mvc.perform(post(CALLBACK).header("X-Internal-Token", SECRET)
+                            .contentType(MediaType.APPLICATION_JSON).content(input))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(estimates, times(1)).saveFurnitureList(eq(123L), any(AIAnalysisResponse.class));
+    }
+
     @DisplayName("역할과 약관 동의 여부는 DB의 현재 값으로 검사한다.")
     @Test
     void roleAndTermsChecksUseCurrentDatabaseValues() throws Exception {

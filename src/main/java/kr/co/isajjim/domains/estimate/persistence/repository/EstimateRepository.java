@@ -55,7 +55,7 @@ public interface EstimateRepository extends JpaRepository<Estimate, Long> {
     @Query("""
             select new kr.co.isajjim.domains.estimate.persistence.repository.EstimateRepository$FurnitureRow(
                 f.image.id, new kr.co.isajjim.domains.furniture.application.dto.FurnitureResponse(
-                    f.id, f.label, f.type, f.quantity, f.centerX, f.centerY, f.width, f.height, f.depth))
+                    f.id, f.label, f.type, f.quantity, f.centerX, f.centerY, f.width, f.height, f.depth, f.evidence))
             from Furniture f where f.image.estimate.user.id = :userId order by f.id
             """)
     List<FurnitureRow> findFurniture(@Param("userId") Long userId);

@@ -3,6 +3,7 @@ package kr.co.isajjim.domains.estimate;
 import kr.co.isajjim.domains.estimate.application.listener.EstimateEventListener;
 import kr.co.isajjim.domains.estimate.application.scheduler.AnalysisTimeoutScheduler;
 import kr.co.isajjim.domains.estimate.application.request.EstimateRequest;
+import kr.co.isajjim.domains.estimate.application.request.EstimateFurnitureUpdateRequest;
 import kr.co.isajjim.domains.estimate.application.usecase.EstimateUseCase;
 import kr.co.isajjim.domains.estimate.domain.constant.AIStatus;
 import kr.co.isajjim.domains.estimate.domain.service.EstimateAnalysisService;
@@ -10,6 +11,7 @@ import kr.co.isajjim.domains.estimate.domain.service.EstimateNotificationService
 import kr.co.isajjim.domains.estimate.domain.service.EstimateService;
 import kr.co.isajjim.domains.estimate.persistence.entity.Estimate;
 import kr.co.isajjim.domains.estimate.persistence.repository.EstimateRepository;
+import kr.co.isajjim.domains.furniture.domain.FurnitureEvidence;
 import kr.co.isajjim.domains.furniture.domain.constant.FurnitureLabel;
 import kr.co.isajjim.domains.furniture.domain.service.FurnitureService;
 import kr.co.isajjim.domains.image.application.response.ImageAnalysisDto;
@@ -21,6 +23,7 @@ import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.domains.user.persistence.repository.UserRepository;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.config.async.AsyncConfig;
+import kr.co.isajjim.global.config.jackson.JacksonConfig;
 import kr.co.isajjim.global.config.restclient.RestClientConfig;
 import kr.co.isajjim.global.exception.BaseException;
 import kr.co.isajjim.global.llm.LlmProvider;
@@ -48,6 +51,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 
 import java.time.LocalDateTime;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executors;
@@ -123,7 +127,7 @@ class EstimateAnalysisTest {
 
     @DisplayName("AI 콜백이 동시에 여러 번 와도 가구는 한 번만 저장되고, 이후 실패 콜백은 무시된다.")
     @Test
-    void concurrentCallbacksGroupFurnitureExactlyOnceAndIgnoreLateFailures() throws Exception {
+    void concurrentCallbacksKeepDistinctItemsExactlyOnceAndIgnoreLateFailures() throws Exception {
         Estimate target = pending(1);
         Long id = target.getId();
         var response = new AIAnalysisResponse(List.of(result(target, 0)), null);
@@ -140,9 +144,192 @@ class EstimateAnalysisTest {
         analysis.finish(id, new AIAnalysisResponse(null, "late error"));
         assertThat(status(id)).isEqualTo(AIStatus.COMPLETED);
         assertThat(useCase.getDetailEstimates(id, owner.getId()).images().get(0).furnitureList())
-                .singleElement().satisfies(furniture -> assertThat(furniture.quantity()).isEqualTo(2));
+                .hasSize(2).allSatisfy(furniture -> assertThat(furniture.quantity()).isOne());
         verify(sse, times(1)).complete(id, "COMPLETED");
         verifyNoMoreInteractions(sse);
+    }
+
+    @DisplayName("여러 사진에 겹쳐 찍힌 소파는 실물마다 하나로 저장되고, 수량을 바꿔도 사진별 관측은 그대로 남는다.")
+    @Test
+    void overlappingPicturesKeepBothSofasAndOnlyOneEditableQuantityPerPhysicalItem() {
+        Estimate target = pending(2);
+        Long id = target.getId();
+        Long a = target.getImages().get(0).getId();
+        Long b = target.getImages().get(1).getId();
+        analysis.start(id);
+        analysis.finish(id, new AIAnalysisResponse(List.of(
+                new ImageResult(b, List.of(seen("one", null, 0.99))),
+                new ImageResult(a, List.of(seen("one", 1800d, 0.88), seen("two", 2200d, 0.91)))
+        ), null));
+        var images = useCase.getDetailEstimates(id, owner.getId()).images();
+        var items = images.stream().flatMap(image -> image.furnitureList().stream()).toList();
+        assertThat(items).extracting("width").containsExactlyInAnyOrder(1800d, 2200d);
+        var original = items.stream().filter(item -> item.width() == 1800).findFirst().orElseThrow();
+        assertThat(original.quantity()).isOne();
+        var views = original.evidence().observations();
+        assertThat(views).extracting("imageId").containsExactly(a, b);
+        assertThat(views.get(0).bboxXyxy()).containsExactly(10d, 10d, 90d, 90d);
+        assertThat(views.get(1).measurementStatus()).isEqualTo("UNMEASURED");
+        assertThat(views.get(1).confidence()).isEqualTo(0.99);
+        useCase.updateFurniture(id, new EstimateFurnitureUpdateRequest(original.furnitureId(), 4), owner.getId());
+        var saved = useCase.getEstimates(owner.getId()).items().get(0).images().stream()
+                .flatMap(image -> image.furnitureList().stream()).toList();
+        assertThat(saved).extracting("quantity").containsExactlyInAnyOrder(4, 1);
+        assertThat(saved).filteredOn(item -> item.furnitureId().equals(original.furnitureId()))
+                .singleElement().satisfies(item -> assertThat(item.evidence()).isEqualTo(original.evidence()));
+    }
+
+    @DisplayName("고정 시설물만 측정 여부와 관계없이 수량 0으로 시작한다.")
+    @Test
+    void onlyFixedFixturesStartExcludedEvenWhenMeasured() {
+        var fixed = EnumSet.of(FurnitureLabel.BATHTUB, FurnitureLabel.TOILET, FurnitureLabel.WASHBASIN,
+                FurnitureLabel.SINK, FurnitureLabel.KITCHEN_SINK, FurnitureLabel.WATER_HEATER, FurnitureLabel.FIREPLACE);
+        var objects = EnumSet.complementOf(EnumSet.of(FurnitureLabel.CLOTHING)).stream()
+                .map(label -> new FurnitureInfo(label, null, 550d, 450d, 200d, 12d, 13d))
+                .toList();
+        Estimate target = pending(1);
+        Long id = target.getId();
+        analysis.start(id);
+        var photo = new ImageResult(target.getImages().get(0).getId(), objects);
+        analysis.finish(id, new AIAnalysisResponse(List.of(photo), null));
+
+        var items = useCase.getDetailEstimates(id, owner.getId()).images().get(0).furnitureList();
+        var mapper = new JacksonConfig().objectMapper();
+        assertThat(items).hasSize(objects.size()).allSatisfy(item -> {
+            boolean fixture = fixed.contains(item.label());
+            assertThat(item.quantity()).as(item.label().name()).isEqualTo(fixture ? 0 : 1);
+            assertThat(item.width()).isEqualTo(550d);
+            assertThat(mapper.valueToTree(item).get("fixedFixture").booleanValue()).isEqualTo(fixture);
+        });
+    }
+
+    @DisplayName("같은 사진이 두 번 올라와도 세면대는 하나로 저장되고, 사용자가 견적에 포함할 수 있다.")
+    @Test
+    void unmeasuredWashbasinCanBeIncludedOnceAcrossDuplicatePhotos() {
+        Estimate target = pending(2);
+        Long id = target.getId();
+        var original = new FurnitureInfo(FurnitureLabel.WASHBASIN, null, null, null, null, 12d, 13d,
+                "basin", 0.85, null, "ORIGINAL", "UNMEASURED", null);
+        var copy = new FurnitureInfo(FurnitureLabel.WASHBASIN, null, null, null, null, 12d, 13d,
+                "basin", 0.85, null, "DUPLICATE", "UNMEASURED", null);
+        analysis.start(id);
+        analysis.finish(id, new AIAnalysisResponse(List.of(
+                new ImageResult(target.getImages().get(0).getId(), List.of(original)),
+                new ImageResult(target.getImages().get(1).getId(), List.of(copy))
+        ), null));
+
+        var items = useCase.getDetailEstimates(id, owner.getId()).images().stream()
+                .flatMap(image -> image.furnitureList().stream()).toList();
+        assertThat(items).hasSize(1);
+        var basin = items.get(0);
+        assertThat(basin.quantity()).isZero();
+        assertThat(basin.width()).isNull();
+        assertThat(basin.evidence().observations()).extracting("matchMethod")
+                .containsExactlyInAnyOrder("ORIGINAL", "DUPLICATE");
+
+        useCase.updateFurniture(id, new EstimateFurnitureUpdateRequest(basin.furnitureId(), 1), owner.getId());
+        var detail = useCase.getDetailEstimates(id, owner.getId());
+        var listed = useCase.getEstimates(owner.getId()).items().get(0);
+        var mapper = new JacksonConfig().objectMapper();
+        for (var estimate : List.of(detail, listed)) {
+            var saved = estimate.images().stream().flatMap(image -> image.furnitureList().stream()).toList();
+            assertThat(saved).singleElement().satisfies(item -> {
+                assertThat(item.furnitureId()).isEqualTo(basin.furnitureId());
+                assertThat(item.quantity()).isOne();
+                assertThat(item.evidence()).isEqualTo(basin.evidence());
+                assertThat(mapper.valueToTree(item).get("fixedFixture").booleanValue()).isTrue();
+            });
+        }
+    }
+
+    @DisplayName("모든 사진에서 측정에 실패하거나 의류 추정만 있어도 물건과 관측은 사라지지 않는다.")
+    @Test
+    void measurementsNeverDisappearWhenAllViewsFailOrOnlyOneHasAnEstimate() {
+        Estimate target = pending(2);
+        Long id = target.getId();
+        Long a = target.getImages().get(0).getId();
+        Long b = target.getImages().get(1).getId();
+        analysis.start(id);
+        var first = new FurnitureInfo(FurnitureLabel.CLOTHING, null, null, null, null, 12d, 13d,
+                "clothes", 0.91, null, "ORIGINAL", "UNMEASURED", null);
+        var next = new FurnitureInfo(FurnitureLabel.CLOTHING, null, null, null, null, 56d, 60d,
+                "clothes", 0.72, null, "OVERLAP", "ESTIMATED",
+                new FurnitureEvidence.Clothing("dan5-v1", 0.47, 0.52736));
+        analysis.finish(id, new AIAnalysisResponse(List.of(
+                new ImageResult(a, List.of(first, seen("sofa", 0d, 0.8))),
+                new ImageResult(b, List.of(next, seen("sofa", null, 0.7)))
+        ), null));
+        var items = useCase.getDetailEstimates(id, owner.getId()).images().stream()
+                .flatMap(image -> image.furnitureList().stream()).toList();
+        assertThat(items).hasSize(2).allSatisfy(item -> {
+            assertThat(item.quantity()).isOne();
+            assertThat(item.evidence().observations()).hasSize(2);
+            assertThat(item.width()).isNull();
+            assertThat(item.height()).isNull();
+            assertThat(item.depth()).isNull();
+        });
+        var clothes = items.stream().filter(i -> i.label() == FurnitureLabel.CLOTHING).findFirst().orElseThrow();
+        assertThat(clothes.centerX()).isEqualTo(56d);
+        assertThat(clothes.evidence().observations().get(0).clothing()).isEqualTo(next.clothing());
+        var sofa = items.stream().filter(i -> i.label() == FurnitureLabel.SOFA).findFirst().orElseThrow();
+        assertThat(sofa.evidence().observations()).extracting("measurementStatus")
+                .containsExactly("UNMEASURED", "UNMEASURED");
+    }
+
+    @DisplayName("사진마다 다르게 분류된 같은 조명은 수량 하나로 저장되고, 각 분류가 남는다.")
+    @Test
+    void overlappingLampRetainsBothDetectorLabelsButOnlyOneQuantity() {
+        Estimate target = pending(2);
+        Long id = target.getId();
+        Long a = target.getImages().get(0).getId();
+        Long b = target.getImages().get(1).getId();
+        analysis.start(id);
+        var first = new FurnitureInfo(FurnitureLabel.TABLE_LAMP, null, 320d, 285d, 580d, 50d, 50d,
+                "light", 0.94, List.of(10d, 10d, 90d, 90d), "ORIGINAL", "MEASURED", null);
+        var next = new FurnitureInfo(FurnitureLabel.LAMP, null, 330d, 280d, 585d, 40d, 50d,
+                "light", 0.83, List.of(0d, 10d, 80d, 90d), "OVERLAP", "MEASURED", null);
+        analysis.finish(id, new AIAnalysisResponse(List.of(
+                new ImageResult(a, List.of(first)), new ImageResult(b, List.of(next))
+        ), null));
+        var items = useCase.getDetailEstimates(id, owner.getId()).images().stream()
+                .flatMap(image -> image.furnitureList().stream()).toList();
+        assertThat(items).hasSize(1);
+        assertThat(items.get(0).quantity()).isOne();
+        assertThat(items.get(0).label()).isEqualTo(FurnitureLabel.TABLE_LAMP);
+        assertThat(items.get(0).evidence().observations()).extracting("detectedLabel")
+                .containsExactly(FurnitureLabel.TABLE_LAMP, FurnitureLabel.LAMP);
+    }
+
+    @DisplayName("한 물건 키에 최초 관측이 두 개면 콜백 전체를 거부한다.")
+    @Test
+    void twoOriginalSightingsCannotShareAnObjectKey() {
+        Estimate target = pending(2);
+        Long id = target.getId();
+        analysis.start(id);
+        var results = target.getImages().stream().map(image ->
+                new ImageResult(image.getId(), List.of(seen("same", 1800d, 0.8)))).toList();
+        assertThatThrownBy(() -> analysis.finish(id, new AIAnalysisResponse(results, null)))
+                .isInstanceOf(BaseException.class);
+        assertThat(status(id)).isEqualTo(AIStatus.PROCESSING);
+    }
+
+    @DisplayName("같은 사진의 두 물건이 같은 키를 쓰면 콜백 전체를 거부한다.")
+    @Test
+    void oneTrackCannotSwallowTwoObjectsInTheSamePhoto() {
+        Estimate target = pending(1);
+        Long id = target.getId();
+        analysis.start(id);
+        var image = new ImageResult(target.getImages().get(0).getId(),
+                List.of(seen("one", 1800d, 0.64), seen("one", 2200d, 0.77)));
+        assertThatThrownBy(() -> analysis.finish(id, new AIAnalysisResponse(List.of(image), null)))
+                .isInstanceOf(BaseException.class);
+        assertThat(status(id)).isEqualTo(AIStatus.PROCESSING);
+    }
+
+    private static FurnitureInfo seen(String key, Double width, double score) {
+        return new FurnitureInfo(FurnitureLabel.SOFA, null, width, 900d, 850d, 50d, 50d,
+                key, score, List.of(10d, 10d, 90d, 90d), width == null ? "OVERLAP" : "ORIGINAL",
+                width == null || width <= 0 ? "UNMEASURED" : "MEASURED", null);
     }
 
     @DisplayName("분석 결과 저장이 롤백되면 알림을 보내지 않고, 소유자가 아닌 사용자는 진행 상황을 구독할 수 없다.")
