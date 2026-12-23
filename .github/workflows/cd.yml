@@ -8,7 +8,8 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
-  PROJECT_PATH: ${{ secrets.PROJECT_PATH }}
+  AWS_REGION: ap-northeast-2
+  SSM_DOCUMENT: isajjim-backend-deploy # Isajjim-Infra의 Terraform이 만든다.
 
 # 한 환경의 서비스 전환 도중 다른 배포가 중간에 취소하지 않도록 한다.
 concurrency:
@@ -23,69 +24,62 @@ jobs:
 
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/dev' || startsWith(github.ref, 'refs/tags/v')
+    # 서버가 한 대뿐이라 dev만 배포한다. AWS 설정을 마치고 변수를 등록하기 전에는 건너뛴다.
+    if: github.ref == 'refs/heads/dev' && vars.AWS_DEPLOY_ROLE_ARN != ''
     runs-on: ubuntu-latest
-    environment: ${{ github.ref == 'refs/heads/dev' && 'dev' || 'main' }}
+    environment: dev
+    permissions:
+      contents: read
+      packages: read
+      id-token: write # 저장된 AWS 키 없이 배포 역할을 받는다.
     steps:
-      - name: Checkout Source Code
-        uses: actions/checkout@v4
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v6
         with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
 
-      - name: Create and Stage Config Files
+      - name: Copy Image to ECR
         env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IMAGE_DIGEST: ${{ needs.build.outputs.digest }}
-          ENV_BASE64: ${{ secrets.ENV }}
-          FIREBASE_BASE64: ${{ secrets.FIREBASE_KEY }}
-          SPRING_PROFILE: ${{ vars.SPRING_PROFILE || 'dev' }}
-          NGINX_HOST: ${{ secrets.HOST }}
-          NGINX_ALIASES: ${{ vars.NGINX_ALIASES }}
+          ECR_REPOSITORY_URL: ${{ vars.ECR_REPOSITORY_URL }}
         run: |
           set -euo pipefail
-          umask 077
-          mkdir -p configs/
-          [[ "$NGINX_HOST" =~ ^[a-zA-Z0-9.-]+$ ]]
-          [[ "$NGINX_ALIASES" =~ ^[a-zA-Z0-9.\ -]*$ ]]
-          [[ "$SPRING_PROFILE" =~ ^[a-zA-Z0-9_-]+$ ]]
-          [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
-          printf '%s' "$ENV_BASE64" | base64 --decode > configs/.env
-          printf '%s' "$FIREBASE_BASE64" | base64 --decode > configs/firebaseKey.json
-          test -s configs/.env
-          test -s configs/firebaseKey.json
-          printf '\nSPRING_PROFILE=%s\n' "$SPRING_PROFILE" >> configs/.env
-          image="${REGISTRY}/${IMAGE_NAME,,}"
-          printf 'BACKEND_IMAGE=%s@%s\n' "$image" "$IMAGE_DIGEST" >> configs/.env
-          sed -i "s|NGINX_HOST|$NGINX_HOST|g; s|NGINX_ALIASES|$NGINX_ALIASES|g" configs/nginx/default.conf
-
-      - name: Copy Config Files
-        uses: appleboy/scp-action@v1
-        with:
-          host: ${{ secrets.HOST }}
-          port: ${{ secrets.PORT }}
-          username: ${{ secrets.USERNAME }}
-          password: ${{ secrets.PASSWORD }}
-          key: ${{ secrets.KEY }}
-          passphrase: ${{ secrets.PASSPHRASE }}
-          source: "configs/, scripts/, docker-compose.yml"
-          target: ${{ env.PROJECT_PATH }}
+          printf '%s' "$GHCR_TOKEN" | skopeo login --username "$GITHUB_REPOSITORY_OWNER" --password-stdin "$REGISTRY"
+          aws ecr get-login-password | skopeo login --username AWS --password-stdin "${ECR_REPOSITORY_URL%%/*}"
+          skopeo copy --all --preserve-digests \
+            "docker://${REGISTRY}/${IMAGE_NAME,,}@${IMAGE_DIGEST}" \
+            "docker://${ECR_REPOSITORY_URL}:${GITHUB_SHA}"
 
       - name: Deploy Application
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.HOST }}
-          port: ${{ secrets.PORT }}
-          username: ${{ secrets.USERNAME }}
-          password: ${{ secrets.PASSWORD }}
-          key: ${{ secrets.KEY }}
-          passphrase: ${{ secrets.PASSPHRASE }}
-          envs: PROJECT_PATH
-          script: |
-            set -eu
-            cd "$PROJECT_PATH"
-            chmod 700 configs
-            chmod 600 configs/.env
-            # 전용 파일만 컨테이너에 읽기 전용으로 마운트한다.
-            chmod 644 configs/firebaseKey.json
-            mv configs/.env .env
-            bash scripts/deploy.sh
+        env:
+          IMAGE_DIGEST: ${{ needs.build.outputs.digest }}
+          AWS_INSTANCE_ID: ${{ vars.AWS_INSTANCE_ID }}
+        run: |
+          set -euo pipefail
+          command_id=$(aws ssm send-command \
+            --document-name "$SSM_DOCUMENT" \
+            --instance-ids "$AWS_INSTANCE_ID" \
+            --parameters "CommitSha=$GITHUB_SHA,ImageDigest=$IMAGE_DIGEST" \
+            --timeout-seconds 120 \
+            --query Command.CommandId --output text)
+          result() {
+            aws ssm get-command-invocation --command-id "$command_id" \
+              --instance-id "$AWS_INSTANCE_ID" --query "$1" --output text
+          }
+
+          # 서버의 실행 제한 시간(20분)보다 길게 기다린다.
+          status=""
+          for ((attempt = 1; attempt <= 150; attempt++)); do
+            sleep 10
+            status=$(result Status) || continue
+            case "$status" in
+              Pending | InProgress | Delayed | Cancelling) ;;
+              *) break ;;
+            esac
+          done
+          result StandardOutputContent
+          result StandardErrorContent
+          echo "배포 결과: $status"
+          [[ "$status" == Success ]]

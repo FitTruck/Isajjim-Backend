@@ -38,7 +38,7 @@ AI : FastAPI, Google Cloud Platform(Compute Engine), Yoloe, SAM3D
 - [빌드·테스트 명령과 환경 변수](docs/CONTRIB.md)
 
 ## 🚀 CI/CD
-`dev` 푸시 또는 릴리스 태그 발행 전에 [배포 체크리스트](docs/RUNBOOK.md)를 확인하세요. 이번 변경에는 **웹·AI 연동 확인, 기존 암호화 키 보존, MySQL 스키마 이관과 사용자 재로그인**이 필요합니다. [이관 SQL](docs/mysql-upgrade.sql)은 자동 실행되지 않습니다.
+`dev` 푸시 전에 [배포 체크리스트](docs/RUNBOOK.md)를 확인하세요. 이번 변경에는 **웹·AI 연동 확인, 기존 암호화 키 보존, MySQL 스키마 이관과 사용자 재로그인**이 필요합니다. [이관 SQL](docs/mysql-upgrade.sql)은 자동 실행되지 않습니다.
 
 [GitHub Actions 배포 흐름](docs/ONBOARDING.md#3-배포-전략) · [배포 경로별 설정](docs/RUNBOOK.md#2-배포-경로-선택)
 
