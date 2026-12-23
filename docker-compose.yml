@@ -2,6 +2,8 @@ services:
   spring-blue:
     image: ${BACKEND_IMAGE:-ghcr.io/fittruck/isajjim-backend:dev}
     container_name: spring-blue
+    restart: unless-stopped
+    stop_grace_period: 40s # 진행 중인 분석을 최대 30초 기다린다.
     depends_on:
       redis:
         condition: service_healthy
@@ -15,12 +17,16 @@ services:
       - ./configs/firebaseKey.json:/configs/firebaseKey.json:ro
     env_file:
       - .env
+      - path: server.env # 배포할 때 덮어쓰지 않는 이 서버만의 설정. 같은 이름이면 .env보다 우선한다.
+        required: false
     environment:
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILE:-${SPRING_PROFILES_ACTIVE:-local}}
 
   spring-green:
     image: ${BACKEND_IMAGE:-ghcr.io/fittruck/isajjim-backend:dev}
     container_name: spring-green
+    restart: unless-stopped
+    stop_grace_period: 40s # 진행 중인 분석을 최대 30초 기다린다.
     depends_on:
       redis:
         condition: service_healthy
@@ -34,12 +40,15 @@ services:
       - ./configs/firebaseKey.json:/configs/firebaseKey.json:ro
     env_file:
       - .env
+      - path: server.env # 배포할 때 덮어쓰지 않는 이 서버만의 설정. 같은 이름이면 .env보다 우선한다.
+        required: false
     environment:
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILE:-${SPRING_PROFILES_ACTIVE:-local}}
 
   nginx:
     image: nginx:stable-alpine
     container_name: nginx
+    restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
@@ -55,6 +64,7 @@ services:
   certbot:
     image: certbot/certbot
     container_name: certbot
+    restart: unless-stopped
     volumes:
       - ./configs/certbot/conf:/etc/letsencrypt
       - ./configs/certbot/www:/var/www/certbot
@@ -75,8 +85,28 @@ services:
       start_period: 5s
       timeout: 5s
 
+  # DB를 같은 서버에 둘 때만 켠다: docker compose --profile db up -d mysql
+  mysql:
+    image: mysql:8.4
+    container_name: mysql
+    profiles: ["db"]
+    restart: unless-stopped
+    # 메모리 2GB 서버에서 앱과 함께 쓰는 설정
+    command: ["--innodb-buffer-pool-size=128M", "--performance-schema=OFF", "--max-connections=60", "--mysqlx=OFF"]
+    environment:
+      - MYSQL_DATABASE=isajjim
+      - MYSQL_USER=${DEV_DB_USERNAME:-}
+      - MYSQL_PASSWORD=${DEV_DB_PASSWORD:-}
+      - MYSQL_RANDOM_ROOT_PASSWORD=yes
+      - TZ=Asia/Seoul
+    networks:
+      - backend
+    volumes:
+      - mysql-data:/var/lib/mysql
+
 volumes:
   redis-data:
+  mysql-data:
 
 networks:
   backend:

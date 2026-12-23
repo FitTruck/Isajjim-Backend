@@ -32,11 +32,14 @@ import kr.co.isajjim.global.sse.SseProvider;
 import kr.co.isajjim.infra.ai.application.dto.AIAnalysisResponse;
 import kr.co.isajjim.infra.ai.application.dto.AIAnalysisResponse.FurnitureInfo;
 import kr.co.isajjim.infra.ai.application.dto.AIAnalysisResponse.ImageResult;
+import kr.co.isajjim.infra.ai.domain.constant.AiMode;
 import kr.co.isajjim.infra.ai.domain.service.AIService;
+import kr.co.isajjim.infra.ai.photo.PhotoAnalyzer;
 import kr.co.isajjim.infra.s3.domain.service.S3Service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
@@ -84,6 +87,7 @@ class EstimateAnalysisTest {
     @MockitoBean private LlmProvider llm;
     @MockitoBean private S3Service s3;
     @MockitoBean private SseProvider sse;
+    @Autowired private ObjectProvider<PhotoAnalyzer> photoAnalyzer;
     private UserEntity owner;
 
     @BeforeEach
@@ -358,7 +362,7 @@ class EstimateAnalysisTest {
         Long id = target.getId();
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
-        var service = new AIService(builder.build(), analysis, API, true, "test-header");
+        var service = new AIService(builder.build(), analysis, API, AiMode.SERVER, photoAnalyzer, "test-header");
         server.expect(requestTo(API + "/analyze-furniture"))
                 .andExpect(header("X-Internal-Token", "test-header"))
                 .andExpect(request -> {
@@ -382,7 +386,7 @@ class EstimateAnalysisTest {
     void failedOrMismatchedAcceptanceEndsAnalysisAndNotifiesOwner() {
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
-        var service = new AIService(builder.build(), analysis, API, true, "test-header");
+        var service = new AIService(builder.build(), analysis, API, AiMode.SERVER, photoAnalyzer, "test-header");
         server.expect(requestTo(API + "/analyze-furniture")).andRespond(withServerError());
         server.expect(requestTo(API + "/analyze-furniture")).andRespond(withSuccess("""
                 {"success":true,"estimate_id":-1,"status":"processing"}
@@ -395,8 +399,35 @@ class EstimateAnalysisTest {
             verify(sse).complete(id, "FAILED");
         }
         server.verify();
-        assertThatThrownBy(() -> new AIService(builder.build(), analysis, "http://example.org", true, "secret"))
+        assertThatThrownBy(() -> new AIService(builder.build(), analysis, "http://example.org", AiMode.SERVER, photoAnalyzer, "secret"))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @DisplayName("이 서버가 직접 분석하면 콜백 없이 바로 완료되고, 분석하지 못하면 실패로 끝난다.")
+    @Test
+    void directAnalysisCompletesWithoutCallbackAndFailsWhenPhotosCannotBeAnalyzed() {
+        var analyzer = mock(PhotoAnalyzer.class);
+        ObjectProvider<PhotoAnalyzer> provider = mock();
+        when(provider.getObject()).thenReturn(analyzer);
+        var service = new AIService(RestClient.create(), analysis, "", AiMode.GEMINI, provider, "");
+        Estimate analyzed = pending(1);
+        Estimate broken = pending(1);
+        when(analyzer.analyze(any())).thenAnswer(call -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            assertThat(status(analyzed.getId())).isEqualTo(AIStatus.PROCESSING);
+            return new AIAnalysisResponse(List.of(result(analyzed, 0)), null);
+        }).thenThrow(new IllegalStateException("unreadable photo"));
+
+        for (Estimate target : List.of(analyzed, broken)) {
+            service.analyzeFurniture(target.getId(),
+                    List.of(new ImageAnalysisDto(target.getImages().get(0).getId(), PHOTO)));
+        }
+
+        assertThat(status(analyzed.getId())).isEqualTo(AIStatus.COMPLETED);
+        assertThat(useCase.getDetailEstimates(analyzed.getId(), owner.getId()).images().get(0).furnitureList()).isNotEmpty();
+        assertThat(status(broken.getId())).isEqualTo(AIStatus.FAILED);
+        verify(sse).complete(analyzed.getId(), "COMPLETED");
+        verify(sse).complete(broken.getId(), "FAILED");
     }
 
     @DisplayName("제한 시간 안에 AI 결과가 오지 않으면 분석은 실패 처리되고, 늦게 온 결과는 무시된다.")

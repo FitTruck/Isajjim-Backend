@@ -71,13 +71,22 @@ rest-client:
 
 infra:
   ai:
-    base-url: ${AI_BASE_URL}
-    use-server: ${AI_USE_SERVER}
+    # gemini: 이 서버가 Gemini로 직접 분석, server: 외부 AI 서버에 요청, mock: 고정된 가구 반환
+    mode: ${AI_MODE:server}
+    base-url: ${AI_BASE_URL:}
+    gemini:
+      model: ${AI_GEMINI_MODEL:gemini-4-hydrogen}
+      # 첫 모델이 답하지 못한 사진에만 쓰는 모델. 빈 값이면 끈다.
+      fallback-model: ${AI_GEMINI_FALLBACK_MODEL:gemini-3.1-flash-lite}
+      # 동시에 분석하는 사진 수. 모든 견적이 나눠 쓴다.
+      concurrency: ${AI_GEMINI_CONCURRENCY:4}
   google:
     gemini:
       model: ${GEMINI_MODEL}
       # 첫 모델이 응답하지 못할 때 쓰는 모델. 빈 값이면 끈다.
       fallback-model: ${GEMINI_FALLBACK_MODEL:gemini-3.1-flash-lite}
+      # GEMINI_API_KEY의 크레딧이나 한도가 떨어졌을 때 쓰는 키. 빈 값이면 끈다.
+      fallback-api-key: ${GEMINI_FALLBACK_API_KEY:}
   firebase:
     key-path: file:configs/firebaseKey.json
   aws:

@@ -1,5 +1,6 @@
 package kr.co.isajjim.global.config.security;
 
+import kr.co.isajjim.infra.ai.domain.constant.AiMode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
@@ -18,9 +19,10 @@ public class CallbackAuthorization implements AuthorizationManager<RequestAuthor
     private final byte[] expected;
 
     public CallbackAuthorization(@Value("${auth.internal-token:}") String token,
-                                 @Value("${infra.ai.use-server}") boolean enabled) {
+                                 @Value("${infra.ai.mode}") AiMode mode) {
+        boolean enabled = mode == AiMode.SERVER;
         if (enabled && !token.matches("[A-Za-z0-9_+/=-]{32,256}")) {
-            throw new IllegalArgumentException("AI 서버 연동 시 32~256자리 임의의 AUTH_TOKEN 설정이 필요합니다.");
+            throw new IllegalArgumentException("AI_MODE=server이면 32~256자리 임의의 AUTH_TOKEN 설정이 필요합니다.");
         }
         this.expected = enabled ? token.getBytes(StandardCharsets.UTF_8) : new byte[0];
     }

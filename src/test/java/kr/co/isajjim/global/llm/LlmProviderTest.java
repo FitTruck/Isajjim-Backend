@@ -66,7 +66,7 @@ class LlmProviderTest {
         var options = HttpOptions.builder().baseUrl("http://127.0.0.1:" + server.getAddress().getPort())
                 .timeout(15_000).build();
         try (var client = Client.builder().apiKey("test-only").vertexAI(false).httpOptions(options).build()) {
-            var summaries = new LlmProvider(client, "test-model", "", 15, 1);
+            var summaries = new LlmProvider(new GeminiCaller(List.of(client)), "test-model", "", 15, 1);
             var first = executor.submit(() -> summaries.llmCall("first"));
             assertThat(blocked.await(10, TimeUnit.SECONDS)).isTrue();
             assertThatThrownBy(() -> summaries.llmCall("busy")).isInstanceOfSatisfying(BaseException.class,
@@ -187,7 +187,7 @@ class LlmProviderTest {
         }
 
         private LlmProvider provider(String fallbackModel, int timeLimitSeconds) {
-            return new LlmProvider(client, "primary", fallbackModel, timeLimitSeconds, 1);
+            return new LlmProvider(new GeminiCaller(List.of(client)), "primary", fallbackModel, timeLimitSeconds, 1);
         }
 
         private List<String> calledModels() {

@@ -40,11 +40,13 @@ jobs:
           FIREBASE_BASE64: ${{ secrets.FIREBASE_KEY }}
           SPRING_PROFILE: ${{ vars.SPRING_PROFILE || 'dev' }}
           NGINX_HOST: ${{ secrets.HOST }}
+          NGINX_ALIASES: ${{ vars.NGINX_ALIASES }}
         run: |
           set -euo pipefail
           umask 077
           mkdir -p configs/
           [[ "$NGINX_HOST" =~ ^[a-zA-Z0-9.-]+$ ]]
+          [[ "$NGINX_ALIASES" =~ ^[a-zA-Z0-9.\ -]*$ ]]
           [[ "$SPRING_PROFILE" =~ ^[a-zA-Z0-9_-]+$ ]]
           [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
           printf '%s' "$ENV_BASE64" | base64 --decode > configs/.env
@@ -54,7 +56,7 @@ jobs:
           printf '\nSPRING_PROFILE=%s\n' "$SPRING_PROFILE" >> configs/.env
           image="${REGISTRY}/${IMAGE_NAME,,}"
           printf 'BACKEND_IMAGE=%s@%s\n' "$image" "$IMAGE_DIGEST" >> configs/.env
-          sed -i "s|NGINX_HOST|$NGINX_HOST|g" configs/nginx/default.conf
+          sed -i "s|NGINX_HOST|$NGINX_HOST|g; s|NGINX_ALIASES|$NGINX_ALIASES|g" configs/nginx/default.conf
 
       - name: Copy Config Files
         uses: appleboy/scp-action@v1
