@@ -25,9 +25,20 @@
 - [ ] `ENV`와 `FIREBASE_KEY`에 각각 Base64로 인코딩한 환경 파일과 서비스 계정 JSON을 준비한다. `PROJECT_PATH`, `HOST`, `PORT`, `USERNAME`, SSH 인증 설정을 확인한다. `HOST`는 Nginx 서버 이름과 인증서 경로에도 쓰인다.
 - [ ] [Compose](../docker-compose.yml)와 [Nginx](../configs/nginx/default.conf)의 TLS 인증서, 읽기 전용 마운트, 루프백 포트, 기존 `service-url.inc`의 활성 대상을 확인한다. 기존 Nginx의 마운트가 바뀌었다면 별도로 반영한다. [전환 스크립트](../scripts/deploy.sh)는 기존 Nginx 설정을 다시 읽고 공용 Redis는 교체하지 않는다.
 
+### EC2 한 대에 함께 두기
+
+앱, MySQL, Redis, Nginx를 메모리 2GB 서버 한 대(`t4g.small`, Ubuntu 24.04, 스왑 2GB)에 둔다. 위의 GitHub Actions 경로로 배포하며 처음 한 번만 아래를 준비한다.
+
+- [ ] API 도메인의 DNS A 레코드가 서버의 고정 IP를 가리키고, 보안 그룹이 80·443 포트를 연다.
+- [ ] 배포 폴더의 `server.env`에 `AI_MODE=gemini`, `DEV_DB_URL=jdbc:mysql://mysql:3306/isajjim`, `JAVA_TOOL_OPTIONS=-Xmx512m`을 설정한다. 배포할 때마다 바뀌는 `.env`와 달리 그대로 남고, 같은 이름이면 이 파일이 우선한다. 배포할 때는 두 앱이 잠시 함께 돌기 때문에 힙 크기를 고정한다.
+- [ ] 같은 `server.env`에 `DEV_DB_USERNAME`과 `DEV_DB_PASSWORD`도 정하고 `docker compose --env-file .env --env-file server.env --profile db up -d mysql`로 DB를 켠다. DB 계정은 이때 한 번만 만들어진다. 빈 DB는 [첫 배포에서만](#4-mysql-이관) 스키마를 만든다.
+- [ ] 인증서를 `configs/certbot/conf`에 발급한다. 최초 발급은 Nginx를 켜기 전에 `certbot certonly --standalone`으로 한다. Nginx 설정이 읽는 `options-ssl-nginx.conf`와 `ssl-dhparams.pem`도 같은 폴더에 둔다.
+- [ ] API 주소가 둘 이상이면 GitHub 변수 `NGINX_ALIASES`에 추가 주소를 띄어쓰기로 나눠 적는다. Nginx는 `HOST` 이름의 인증서 하나만 읽으므로, 추가 주소의 DNS가 이 서버를 가리킨 뒤 `certbot certonly --webroot -w /var/www/certbot --cert-name <HOST> --expand -d <HOST> -d <추가 주소>`로 같은 인증서에 넣고 Nginx를 다시 읽힌다. 소셜 로그인 콜백도 주소마다 등록한다. `kro.kr`은 모든 사용자가 Let's Encrypt 발급 한도(주 50개)를 나눠 쓰므로 새 발급이 몇 시간 밀릴 수 있다.
+- [ ] MySQL 데이터는 이 서버의 `mysql-data` 볼륨에만 있다. 정기적으로 `mysqldump`를 서버 밖에 보관한다.
+
 ### Cloud Build와 단일 VM
 
-- [ ] [Cloud Build 설정](../cloudbuild.yaml)에서 대상 VM·리전·저장소·포트, `_DB_PRIVATE_IP`, `_FRONTEND_URL`, `_API_DOMAIN`, `_AWS_REGION`, `_AWS_S3_BUCKET`, `_GEMINI_MODEL`을 확인한다. 현재 스크립트는 MySQL TCP와 **`AI_USE_SERVER=false`**를 사용한다. 실제 AI 분석이 필요한 환경에서는 현재 설정 그대로 배포하지 않는다.
+- [ ] [Cloud Build 설정](../cloudbuild.yaml)에서 대상 VM·리전·저장소·포트, `_DB_PRIVATE_IP`, `_FRONTEND_URL`, `_API_DOMAIN`, `_AWS_REGION`, `_AWS_S3_BUCKET`, `_GEMINI_MODEL`을 확인한다. 현재 스크립트는 MySQL TCP와 **`AI_MODE=mock`**을 사용한다. 실제 AI 분석이 필요한 환경에서는 현재 설정 그대로 배포하지 않는다.
 - [ ] VM 계정이 [배포 스크립트](../scripts/deploy-cloud.sh)의 `append_secret` 16개와 Firebase ADC에 접근할 수 있는지 확인한다. AI가 꺼져도 `auth-token`이 필요하다. `aws-access-key`, `aws-secret-key`, `toss-client-key`, `toss-secret-key`도 비어 있으면 안 된다.
 - [ ] VM 앱 포트는 신뢰하는 프록시에서만 접근하도록 제한한다. 이전 복구용 `<인스턴스명>-previous` 컨테이너가 남아 있으면 먼저 상태를 확인한다. 새 컨테이너가 준비될 때까지 서비스가 잠시 중단될 수 있다.
 
@@ -42,8 +53,8 @@ git -C ../Isajjim-AI apply --check "$PWD/docs/ai-internal-token.patch"
 ```
 
 - [ ] **웹을 먼저 배포한다.** [로그인 콜백 패치](frontend-oauth-fragment.patch) 또는 같은 기능을 반영해 `/oauth2/callback`에서 기존 쿼리와 새 프래그먼트(`#`)를 모두 읽고 주소에서 토큰을 지운다. 구버전 웹이 남은 동안에만 `OAUTH2_LEGACY_WEB_QUERY=true`를 임시로 허용한다. 쿼리는 로그에 남을 수 있으므로 전환 후 `false`로 복원한다. 모바일 `isajjim://oauth2/callback`은 기존 쿼리를 유지한다.
-- [ ] **외부 AI 서버의 인증을 맞춘다.** `AI_USE_SERVER=true`이면 [AI 패치](ai-internal-token.patch) 또는 같은 인증 처리가 필요하다. 두 서버에 같은 32~256자 난수를 전용 `AUTH_TOKEN`으로 설정한다. 분석 요청과 콜백에 `X-Internal-Token`을 각각 하나만 보낸다. `AI_BASE_URL`과 AI의 `CALLBACK_URL_TEMPLATE`은 신뢰하는 HTTPS 주소로 설정한다. 콜백 경로는 `/api/v1/estimates/{estimateId}/callback`이다.
-- [ ] **진행 중인 분석을 마친다.** 신규 분석 요청을 멈추고 기존 작업의 완료·실패를 확인한다. DB 이관을 마친 뒤 AI와 백엔드를 함께 전환한다. 구버전 콜백이 거부되면 `PROCESSING`에 남을 수 있다. `AI_USE_SERVER=false`이면 모의 결과만 생성하고 외부 콜백을 거부한다.
+- [ ] **외부 AI 서버의 인증을 맞춘다.** `AI_MODE=server`이면 [AI 패치](ai-internal-token.patch) 또는 같은 인증 처리가 필요하다. 두 서버에 같은 32~256자 난수를 전용 `AUTH_TOKEN`으로 설정한다. 분석 요청과 콜백에 `X-Internal-Token`을 각각 하나만 보낸다. `AI_BASE_URL`과 AI의 `CALLBACK_URL_TEMPLATE`은 신뢰하는 HTTPS 주소로 설정한다. 콜백 경로는 `/api/v1/estimates/{estimateId}/callback`이다.
+- [ ] **진행 중인 분석을 마친다.** 신규 분석 요청을 멈추고 기존 작업의 완료·실패를 확인한다. DB 이관을 마친 뒤 AI와 백엔드를 함께 전환한다. 구버전 콜백이 거부되면 `PROCESSING`에 남을 수 있다. `gemini`와 `mock` 모드는 외부 콜백을 거부한다. `gemini` 모드에서는 분석이 백엔드 안에서 돌기 때문에, 분석 중에 컨테이너를 바꾸면 그 견적은 10분 뒤 실패로 바뀌고 사용자가 다시 제출해야 한다.
 
 ## 4. MySQL 이관
 

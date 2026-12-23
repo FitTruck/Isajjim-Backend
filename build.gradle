@@ -29,6 +29,22 @@ ext['opentelemetry.version'] = '1.69.0'
 ext['log4j2.version'] = '2.26.1'
 ext['jackson-2-bom.version'] = '2.21.10'
 
+ext {
+    javacppVersion = '1.5.14'
+    opencvVersion = "4.14.0-${javacppVersion}"
+    openblasVersion = "0.3.34-${javacppVersion}"
+    nativeLibraries = { platform ->
+        ["org.bytedeco:javacpp:${javacppVersion}:${platform}",
+         "org.bytedeco:openblas:${openblasVersion}:${platform}",
+         "org.bytedeco:opencv:${opencvVersion}:${platform}"]
+    }
+    hostPlatform = {
+        def os = System.getProperty('os.name').toLowerCase()
+        def arch = System.getProperty('os.arch') == 'aarch64' ? 'arm64' : 'x86_64'
+        "${os.contains('windows') ? 'windows' : os.contains('mac') ? 'macosx' : 'linux'}-${arch}"
+    }()
+}
+
 dependencies {
     constraints {
         implementation('com.google.guava:guava:33.8.0-jre') {
@@ -67,6 +83,15 @@ dependencies {
         // Firebase는 메시징만 사용한다.
         exclude group: 'com.google.cloud', module: 'google-cloud-storage'
         exclude group: 'com.google.cloud', module: 'google-cloud-firestore'
+    }
+
+    // 사진 비교(특징점 추출과 정렬). 배포 파일에는 리눅스용 네이티브 라이브러리만 넣고, 개발용 컴퓨터의 것은 따로 받는다.
+    implementation "org.bytedeco:opencv:${opencvVersion}"
+    ['linux-arm64', 'linux-x86_64'].each { platform ->
+        nativeLibraries(platform).each { runtimeOnly it }
+    }
+    if (!hostPlatform.startsWith('linux')) {
+        nativeLibraries(hostPlatform).each { developmentOnly it; testRuntimeOnly it }
     }
 
     // AWS

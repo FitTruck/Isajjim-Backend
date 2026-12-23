@@ -20,7 +20,12 @@ substitutions:
 steps:
   - name: 'eclipse-temurin:17-jdk'
     entrypoint: 'sh'
-    args: ['gradlew', '--no-daemon', 'build']
+    # 사진 비교 테스트의 OpenCV 라이브러리가 GTK 2를 요구한다.
+    args:
+      - '-c'
+      - |
+        apt-get update && apt-get install -y --no-install-recommends libgtk2.0-0t64 \
+          && sh gradlew --no-daemon build
 
   # 1. 최신 코드 기반 Docker 이미지 빌드
   - name: 'gcr.io/cloud-builders/docker'

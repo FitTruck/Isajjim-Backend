@@ -39,6 +39,7 @@ out/
 .env
 .env.*
 !.env.example
+server.env
 firebaseKey.json
 configs/certbot/
 configs/nginx/service-url.inc

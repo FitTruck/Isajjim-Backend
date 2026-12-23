@@ -36,7 +36,9 @@ for ((attempt = 1; attempt <= 30; attempt++)); do
     sleep 3
 done
 if [[ "$ready" != true ]]; then
-    echo "$target 준비 실패. 기존 서비스를 유지합니다." >&2
+    # 자동 재시작 설정 때문에 그대로 두면 계속 다시 켜진다.
+    docker compose stop "$target"
+    echo "$target 준비 실패. 기존 서비스를 유지합니다. 원인: docker logs $target" >&2
     exit 1
 fi
 

@@ -38,7 +38,7 @@ swagger:
   server-url: http://localhost:8080
 infra:
   ai:
-    use-server: false
+    mode: mock
     base-url: http://127.0.0.1:1
   aws:
     credentials:

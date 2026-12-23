@@ -55,9 +55,13 @@ Gradle 테스트 JVM에 다음 시스템 속성을 별도 초기화 스크립트
 
 | 변수 | 용도와 형식 |
 | --- | --- |
-| `AI_USE_SERVER`, `AI_BASE_URL` | `true`는 외부 분석, `false`는 모의 분석이다. 실제 서버의 기본 URL은 HTTPS로 지정한다. |
-| `AUTH_TOKEN` | 실제 연동 시 AI 서버와 공유하는 32~256자 난수. 예를 들어 `openssl rand -hex 32`로 생성한다. VM 배포는 모의 모드에서도 Secret Manager 값을 읽는다. |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | 대화 요약용 API 키와 모델명 |
+| `AI_MODE` | 사진을 분석하는 곳. `gemini`는 백엔드가 Gemini API를 직접 호출하고, `server`는 외부 AI 서버에 요청하고, `mock`은 고정된 가구를 돌려준다. 지정하지 않으면 `server`다. 이전의 `AI_USE_SERVER`는 더 이상 읽지 않는다. |
+| `AI_GEMINI_MODEL`, `AI_GEMINI_FALLBACK_MODEL` | `gemini` 모드의 분석 모델과, 첫 모델이 답하지 못한 사진에만 쓰는 모델. 기본값은 `gemini-4-hydrogen`과 `gemini-3.1-flash-lite`다. |
+| `AI_GEMINI_CONCURRENCY` | `gemini` 모드에서 동시에 분석하는 사진 수(1~16). 기본값은 4이며 모든 견적이 나눠 쓴다. |
+| `AI_BASE_URL` | `server` 모드에서 쓰는 AI 서버의 HTTPS 주소 |
+| `AUTH_TOKEN` | `server` 모드에서 AI 서버와 공유하는 32~256자 난수. 예를 들어 `openssl rand -hex 32`로 생성한다. VM 배포는 모의 모드에서도 Secret Manager 값을 읽는다. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini API 키와 대화 요약용 모델명. 키는 사진 분석에도 쓴다. |
+| `GEMINI_FALLBACK_API_KEY` | 선택. 첫 키의 크레딧이나 한도가 떨어졌거나 키가 막혔을 때 쓰는 두 번째 키. 유료 키를 `GEMINI_API_KEY`에, 무료 키를 여기에 두면 크레딧이 떨어져도 무료 한도 안에서 계속 동작한다. 무료 등급에 보낸 사진과 대화는 Google 제품 개선에 쓰일 수 있다. |
 | `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `AWS_REGION`, `AWS_S3_BUCKET` | S3 서명·삭제용 접근 키 쌍, 리전, 버킷 이름 |
 | `TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY`, `TOSS_BASE_URL` | 같은 환경의 결제 키 쌍과 API 기본 HTTPS URL |
 | `TOSS_SUCCESS_URL`, `TOSS_FAIL_URL`, `TOSS_KRW_PER_CREDIT` | 결제 성공·실패 시 돌아갈 URL과 크레딧당 원화 금액. 양의 정수이며 기본값은 1이다. |

@@ -5,10 +5,13 @@ import kr.co.isajjim.domains.furniture.domain.constant.FurnitureLabel;
 import kr.co.isajjim.domains.furniture.domain.constant.FurnitureType;
 import kr.co.isajjim.domains.image.application.response.ImageAnalysisDto;
 import kr.co.isajjim.infra.ai.application.dto.AIAnalysisResponse;
+import kr.co.isajjim.infra.ai.domain.constant.AiMode;
+import kr.co.isajjim.infra.ai.photo.PhotoAnalyzer;
 import kr.co.isajjim.global.config.security.CallbackAuthorization;
 import kr.co.isajjim.global.utils.SecureEndpoint;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -20,17 +23,23 @@ import java.util.Map;
 @Service
 public class AIService {
 
-    private final boolean aiServerOn;
+    private final AiMode mode;
+    private final ObjectProvider<PhotoAnalyzer> photoAnalyzer;
     private final RestClient restClient;
     private final EstimateAnalysisService analysis;
 
     public AIService(RestClient restClient, EstimateAnalysisService analysis,
                      @Value("${infra.ai.base-url}") String url,
-                     @Value("${infra.ai.use-server}") boolean aiServerOn,
+                     @Value("${infra.ai.mode}") AiMode mode,
+                     ObjectProvider<PhotoAnalyzer> photoAnalyzer,
                      @Value("${auth.internal-token:}") String token) {
-        this.aiServerOn = aiServerOn;
+        if (mode == null) {
+            throw new IllegalArgumentException("AI_MODE에 gemini, server, mock 중 하나를 설정해야 합니다.");
+        }
+        this.mode = mode;
+        this.photoAnalyzer = photoAnalyzer;
         this.analysis = analysis;
-        this.restClient = aiServerOn ? restClient.mutate()
+        this.restClient = mode == AiMode.SERVER ? restClient.mutate()
                 .baseUrl(SecureEndpoint.requireHttps(url))
                 .defaultHeader(CallbackAuthorization.HEADER, token)
                 .build() : restClient;
@@ -42,22 +51,29 @@ public class AIService {
         }
         // PROCESSING을 먼저 커밋하고 외부 요청 중에는 DB 커넥션을 점유하지 않는다.
         try {
-            if (!aiServerOn) {
-                analysis.finish(estimateId, mockResponse(images));
-                return;
-            }
-            var response = restClient.post()
-                    .uri("/analyze-furniture")
-                    .body(Map.of("estimate_id", estimateId, "image_urls", images))
-                    .retrieve()
-                    .toEntity(AnalysisAccepted.class);
-            AnalysisAccepted accepted = response.getBody();
-            if (!response.getStatusCode().is2xxSuccessful() || accepted == null || !accepted.success()
-                    || !estimateId.equals(accepted.estimateId()) || !"processing".equals(accepted.status())) {
-                analysis.fail(estimateId);
+            switch (mode) {
+                case GEMINI -> analysis.finish(estimateId, photoAnalyzer.getObject().analyze(images));
+                case SERVER -> requestAnalysis(estimateId, images);
+                case MOCK -> analysis.finish(estimateId, mockResponse(images));
             }
         } catch (RuntimeException e) {
-            log.warn("AI 분석 요청 실패. estimateId={}, error={}", estimateId, e.getClass().getSimpleName());
+            log.warn("AI 분석 실패. estimateId={}, error={}", estimateId, e.getClass().getSimpleName());
+            analysis.fail(estimateId);
+        } catch (Error e) {
+            analysis.fail(estimateId);
+            throw e;
+        }
+    }
+
+    private void requestAnalysis(Long estimateId, List<ImageAnalysisDto> images) {
+        var response = restClient.post()
+                .uri("/analyze-furniture")
+                .body(Map.of("estimate_id", estimateId, "image_urls", images))
+                .retrieve()
+                .toEntity(AnalysisAccepted.class);
+        AnalysisAccepted accepted = response.getBody();
+        if (!response.getStatusCode().is2xxSuccessful() || accepted == null || !accepted.success()
+                || !estimateId.equals(accepted.estimateId()) || !"processing".equals(accepted.status())) {
             analysis.fail(estimateId);
         }
     }

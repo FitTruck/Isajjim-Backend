@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 프로젝트 개요
 
-이삿찜(Isajjim) 백엔드 — 사진 한 장으로 이사 견적을 산출하는 AI 이사 견적 서비스. 사용자가 집 사진을 업로드하면 외부 AI 서버가 가구를 분석해 트럭 개수 등 견적(3D 시뮬레이션 포함)을 산출한다. 이 Spring Boot 백엔드는 인증, 견적서 생명주기, 사용자-이사업체 채팅, 외부 AI/FastAPI 서버와의 연동을 담당한다.
+이삿찜(Isajjim) 백엔드 — 사진 한 장으로 이사 견적을 산출하는 AI 이사 견적 서비스. 사용자가 집 사진을 업로드하면 Gemini가 가구를 찾아 트럭 개수 등 견적(3D 시뮬레이션 포함)을 산출한다. 이 Spring Boot 백엔드는 인증, 견적서 생명주기, 사용자-이사업체 채팅, 사진 분석(Gemini 직접 호출 또는 외부 AI 서버 연동)을 담당한다.
 
 스택: Spring Boot 3.5 (Java 17), Spring Data JPA, Spring Security + OAuth2(카카오/구글/네이버), JWT, Spring WebSocket(STOMP), Redisson, MySQL(로컬 런타임은 H2), Firebase Admin(Storage), AWS S3, Google Gemini, springdoc-openapi.
 
@@ -44,7 +44,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `persistence/entity`, `persistence/repository` — DB 테이블과 1:1 매핑되는 JPA 엔티티/리포지토리.
   - `exception` — 존재하는 경우 도메인별 커스텀 예외.
 - **`global`** — 횡단 관심사: `config/*`(security, websocket, s3, llm, firebase, swagger, async, cache, rest client, jackson), `security/*`(JWT + 카카오/구글/네이버 OAuth2 로그인, 필터, 핸들러), `exception`(전역 핸들러), `common`(`ApiResponse`, `ResponseCode`), `base/entity`(생성/수정 시각을 가진 `BaseEntity`), `sse`, `utils`.
-- **`infra`** — 외부 시스템 연동: `infra/ai`(외부 AI/FastAPI 분석 서버 호출), `infra/s3`(AWS S3 업로드 usecase/service). domains와 동일한 usecase/service/mapper 하위 레이어 구조를 따른다.
+- **`infra`** — 외부 시스템 연동: `infra/ai`(사진 분석. `AI_MODE`가 `gemini`이면 `infra/ai/photo`에서 Gemini를 직접 호출하고, `server`이면 외부 AI 서버에 요청), `infra/s3`(AWS S3 업로드 usecase/service). domains와 동일한 usecase/service/mapper 하위 레이어 구조를 따른다.
 
 전체 컨벤션 참고: `docs/CODE_CONVENTION.md`(레이어별 명명 규칙, 디렉토리 구조, 에러 코드 규칙, Swagger 어노테이션 규칙, HTTP 상태 코드).
 
@@ -68,7 +68,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 1. 클라이언트가 이미지를 업로드하면 `infra/s3`가 저장 후 URL을 반환하고, `EstimateUseCase#createAndAnalyze`가 `Estimate`를 생성하면서 비동기 AI 분석을 시작한다(`AsyncConfig`, `infra/ai`).
 2. 클라이언트가 기본 정보를 입력하고(`PATCH /estimates/{id}`), 감지된 가구 수량을 조정하고(`PATCH /estimates/{id}/furniture`), 견적 항목 수량을 조정한다(`PATCH /estimates/{id}/items`).
-3. AI 서버가 콜백을 호출(`POST /estimates/{id}/callback`)하면서 `AIAnalysisResponse`를 전달하고, `EstimateCreatedEvent`/상태 업데이트가 발행되어 SSE를 통해 클라이언트에 전달된다.
+3. `gemini` 모드에서는 `PhotoAnalyzer`가 분석 결과를 돌려준다. `server` 모드에서는 AI 서버가 콜백을 호출(`POST /estimates/{id}/callback`)하면서 `AIAnalysisResponse`를 전달한다. 결과가 저장되면 `EstimateCreatedEvent`/상태 업데이트가 발행되어 SSE를 통해 클라이언트에 전달된다.
 4. 클라이언트는 SSE를 구독한 뒤 상태가 완료되면 최종 견적서를 조회한다(`GET /estimates/{id}`).
 
 ## Git & PR 컨벤션
