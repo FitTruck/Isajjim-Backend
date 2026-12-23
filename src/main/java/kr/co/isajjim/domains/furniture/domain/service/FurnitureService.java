@@ -1,8 +1,7 @@
 package kr.co.isajjim.domains.furniture.domain.service;
 
 import kr.co.isajjim.domains.furniture.application.mapper.FurnitureMapper;
-import kr.co.isajjim.domains.furniture.domain.constant.FurnitureLabel;
-import kr.co.isajjim.domains.furniture.domain.constant.FurnitureType;
+import kr.co.isajjim.domains.furniture.domain.FurnitureEvidence;
 import kr.co.isajjim.domains.furniture.persistence.entity.Furniture;
 import kr.co.isajjim.domains.furniture.persistence.repository.FurnitureRepository;
 import kr.co.isajjim.domains.image.domain.service.ImageService;
@@ -14,8 +13,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -39,14 +40,27 @@ public class FurnitureService {
                 throw new BaseException(ResponseCode.INVALID_METHOD_ARGUMENT);
             }
         }
-        // AI가 보낸 ID로 임의 사진을 조회하지 않고, 이 견적에 속한 사진만 갱신한다.
+        // 물건 키는 이 콜백 안에서만 유효하다. 다른 견적이나 사진의 DB 키로 사용하지 않는다.
+        Map<String, List<Hit>> tracks = new LinkedHashMap<>();
         for (Image image : images) {
             var result = byImage.get(image.getId());
             if (result == null) {
                 throw new BaseException(ResponseCode.INVALID_FURNITURE_ESTIMATE_ASSOCIATION);
             }
-            addGroupedFurniture(image, result.objects());
+            int index = 0;
+            for (var info : result.objects()) {
+                String key = info.objectId() == null ? "#" + image.getId() + ":" + index : info.objectId();
+                List<Hit> hits = tracks.computeIfAbsent(key, ignored -> new ArrayList<>());
+                if (!info.isConsistent() || hits.stream().anyMatch(hit -> hit.image() == image
+                        || hit.info().label().matchKind() != info.label().matchKind()
+                        || hit.info().type() != info.type())) {
+                    throw new BaseException(ResponseCode.INVALID_METHOD_ARGUMENT);
+                }
+                hits.add(new Hit(image, info));
+                index++;
+            }
         }
+        tracks.values().forEach(this::saveItem);
     }
 
     public void updateFurnitureQuantity(Long estimateId, Long furnitureId, Integer quantity) {
@@ -56,22 +70,33 @@ public class FurnitureService {
         furniture.updateQuantity(quantity);
     }
 
-    private record Group(FurnitureLabel label, FurnitureType type) {}
+    private record Hit(Image image, AIAnalysisResponse.FurnitureInfo info) {
+        FurnitureEvidence.Observation snapshot() {
+            return new FurnitureEvidence.Observation(image.getId(), info.centerX(), info.centerY(),
+                    info.bboxXyxy(), info.confidence(), info.width(), info.depth(), info.height(),
+                    info.status(), info.matchMethod(), info.clothing(), info.label());
+        }
+    }
 
-    private void addGroupedFurniture(Image image, List<AIAnalysisResponse.FurnitureInfo> objects) {
-        Map<Group, Furniture> grouped = new HashMap<>();
-        for (var info : objects) {
-            Group key = new Group(info.label(), info.type());
-            Furniture current = grouped.get(key);
-            if (current == null) {
-                grouped.put(key, FurnitureMapper.toFurniture(1, info));
-            } else {
-                current.updateQuantity(current.getQuantity() + 1);
+    private void saveItem(List<Hit> views) {
+        if (views.get(0).info().objectId() != null
+                && views.stream().filter(hit -> "ORIGINAL".equals(hit.info().matchMethod())).count() != 1) {
+            throw new BaseException(ResponseCode.INVALID_METHOD_ARGUMENT);
+        }
+        // A copied frame has the same label. Only a separately detected view can differ.
+        for (Hit copy : views) {
+            if ("DUPLICATE".equals(copy.info().matchMethod()) && views.stream().noneMatch(view ->
+                    !"DUPLICATE".equals(view.info().matchMethod())
+                            && view.info().label() == copy.info().label())) {
+                throw new BaseException(ResponseCode.INVALID_METHOD_ARGUMENT);
             }
         }
-        // 관리 중인 Image에 연결하면 커밋 시 cascade로 각 그룹이 한 번만 저장된다.
-        grouped.values().stream()
-                .sorted(Comparator.comparing(f -> f.getLabel().name()))
-                .forEach(image::addFurniture);
+        // 한 개의 수량과 운반 치수만 사용하고, 다른 사진의 위치와 측정 실패도 보존한다.
+        views.sort(Comparator.comparing((Hit hit) -> "UNMEASURED".equals(hit.info().status()))
+                .thenComparing(hit -> hit.info().confidence(), Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(hit -> hit.image().getId()));
+        Hit best = views.get(0);
+        var evidence = new FurnitureEvidence(best.info().objectId(), views.stream().map(Hit::snapshot).toList());
+        best.image().addFurniture(FurnitureMapper.toFurniture(best.info(), evidence));
     }
 }

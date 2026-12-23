@@ -6,6 +6,7 @@ import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import kr.co.isajjim.domains.furniture.domain.FurnitureEvidence;
 import kr.co.isajjim.domains.furniture.domain.constant.FurnitureLabel;
 import kr.co.isajjim.domains.furniture.domain.constant.FurnitureType;
 import lombok.Builder;
@@ -42,6 +43,38 @@ public record AIAnalysisResponse(
             @PositiveOrZero @Max(1000000) Double depth,
             @PositiveOrZero @Max(1000000) Double height,
             @Min(-1000000) @Max(1000000) Double centerX,
-            @Min(-1000000) @Max(1000000) Double centerY
-    ) {}
+            @Min(-1000000) @Max(1000000) Double centerY,
+            @Pattern(regexp = "[a-zA-Z0-9:_-]{1,64}") String objectId,
+            @DecimalMin("0") @DecimalMax("1") Double confidence,
+            @Size(min = 4, max = 4) List<@NotNull @Min(-1000000) @Max(1000000) Double> bboxXyxy,
+            @Pattern(regexp = "ORIGINAL|DUPLICATE|OVERLAP") String matchMethod,
+            @Pattern(regexp = "MEASURED|UNMEASURED|ESTIMATED") String measurementStatus,
+            @Valid FurnitureEvidence.Clothing clothing
+    ) {
+        // Legacy clients send only these seven fields. Never group them by label.
+        public FurnitureInfo(FurnitureLabel label, FurnitureType type, Double width, Double depth,
+                             Double height, Double centerX, Double centerY) {
+            this(label, type, width, depth, height, centerX, centerY, null, null, null, null, null, null);
+        }
+
+        public String status() {
+            if (clothing != null) return "ESTIMATED";
+            if (width == null || depth == null || height == null || width <= 0 || depth <= 0 || height <= 0) {
+                return "UNMEASURED";
+            }
+            return "MEASURED";
+        }
+
+        @AssertTrue
+        @JsonIgnore
+        public boolean isConsistent() {
+            if (measurementStatus != null && !measurementStatus.equals(status())) return false;
+            if (clothing != null && (label != FurnitureLabel.CLOTHING || width != null
+                    || height != null || depth != null)) return false;
+            if (label == FurnitureLabel.CLOTHING && "MEASURED".equals(status())) return false;
+            if ((matchMethod == null) != (objectId == null)) return false;
+            return bboxXyxy == null || (bboxXyxy.size() == 4 && bboxXyxy.stream().noneMatch(java.util.Objects::isNull)
+                    && bboxXyxy.get(0) < bboxXyxy.get(2) && bboxXyxy.get(1) < bboxXyxy.get(3));
+        }
+    }
 }

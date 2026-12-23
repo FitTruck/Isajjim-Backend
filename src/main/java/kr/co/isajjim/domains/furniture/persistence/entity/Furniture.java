@@ -1,6 +1,8 @@
 package kr.co.isajjim.domains.furniture.persistence.entity;
 
 import jakarta.persistence.*;
+import kr.co.isajjim.domains.furniture.domain.FurnitureEvidence;
+import kr.co.isajjim.domains.furniture.persistence.FurnitureEvidenceConverter;
 import kr.co.isajjim.domains.furniture.domain.constant.FurnitureLabel;
 import kr.co.isajjim.domains.furniture.domain.constant.FurnitureType;
 import kr.co.isajjim.domains.image.persistence.entity.Image;
@@ -45,6 +47,10 @@ public class Furniture extends BaseEntity {
 
     private Double centerY;
 
+    @Convert(converter = FurnitureEvidenceConverter.class)
+    @Column(columnDefinition = "TEXT")
+    private FurnitureEvidence evidence;
+
     @Builder
     private Furniture(
         FurnitureLabel label,
@@ -54,7 +60,8 @@ public class Furniture extends BaseEntity {
         Double depth,
         Integer quantity,
         Double centerX,
-        Double centerY
+        Double centerY,
+        FurnitureEvidence evidence
     ) {
         this.label = label;
         this.type = type;
@@ -64,6 +71,7 @@ public class Furniture extends BaseEntity {
         this.quantity = quantity;
         this.centerX = centerX;
         this.centerY = centerY;
+        this.evidence = evidence;
     }
 
     public void setImage(Image image) {
