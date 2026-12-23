@@ -1,0 +1,53 @@
+name: 단위 테스트
+
+# H2와 Redis를 쓰는 Gradle 테스트를 E2E와 동시에 실행한다.
+# 결과는 PR에 표시만 하고 머지를 막지 않는다.
+on:
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+
+concurrency:
+  group: test-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Gradle 테스트
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle # dev 배포가 저장한 캐시를 함께 쓴다.
+      - name: 테스트
+        env:
+          ISAJJIM_REDIS_TEST_PORT: ${{ job.services.redis.ports['6379'] }} # 없으면 Redis 통합 테스트를 건너뛴다.
+        run: sh gradlew test
+      - name: 실패한 테스트 리포트 저장
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: build/reports/tests/test
+          if-no-files-found: ignore
+          retention-days: 7
