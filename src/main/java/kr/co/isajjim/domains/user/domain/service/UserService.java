@@ -49,12 +49,11 @@ public class UserService {
         return (keyword == null || keyword.isBlank()) ? null : keyword.trim();
     }
 
-    public UserProfile lockChatParticipants(Long myId, Long targetId) {
+    public void lockChatParticipants(Long myId, Long targetId) {
         var users = userRepository.findParticipantsForUpdate(myId, targetId, UserStatus.ACTIVE);
         if (users.size() != 2) {
             throw new BaseException(ResponseCode.NOT_FOUND_USER);
         }
-        return users.get(0).id().equals(targetId) ? users.get(0) : users.get(1);
     }
 
     @Transactional

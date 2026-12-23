@@ -15,6 +15,8 @@ import kr.co.isajjim.domains.estimate.persistence.repository.EstimateRepository;
 import kr.co.isajjim.domains.furniture.application.dto.FurnitureResponse;
 import kr.co.isajjim.domains.image.application.mapper.ImageMapper;
 import kr.co.isajjim.domains.image.application.response.ImageResponse;
+import kr.co.isajjim.domains.quote.domain.constant.QuoteRequestStatus;
+import kr.co.isajjim.domains.quote.persistence.repository.QuoteRequestRepository;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
@@ -28,6 +30,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -35,6 +38,21 @@ public class EstimateService {
 
     private final EstimateRepository estimateRepository;
     private final LlmProvider llmProvider;
+    private final QuoteRequestRepository quoteRequestRepository;
+
+    // 업체가 받은 내용과 달라지지 않도록 견적을 요청한 뒤에는 고객의 수정을 막는다.
+    public Estimate getEditable(Long estimateId, Long userId) {
+        Estimate estimate = getForUpdate(estimateId);
+        estimate.validateOwner(userId);
+        if (quoteRequestRepository.existsByEstimateIdAndStatusNot(estimateId, QuoteRequestStatus.CANCELED)) {
+            throw new BaseException(ResponseCode.ESTIMATE_LOCKED);
+        }
+        return estimate;
+    }
+
+    public Optional<Estimate> findDetail(Long estimateId) {
+        return estimateRepository.findDetailById(estimateId);
+    }
 
     public Estimate getForUpdate(Long estimateId) {
         return estimateRepository.findByIdForUpdate(estimateId)

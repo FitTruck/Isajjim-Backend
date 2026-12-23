@@ -2,8 +2,16 @@ package kr.co.isajjim.domains.user.persistence.entity;
 
 import jakarta.persistence.*;
 import kr.co.isajjim.domains.user.domain.constant.ApprovalStatus;
+import kr.co.isajjim.domains.user.domain.constant.MovingScale;
+import kr.co.isajjim.domains.user.domain.constant.ServiceRegion;
 import kr.co.isajjim.global.base.entity.BaseEntity;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Getter
@@ -50,6 +58,48 @@ public class PartnerProfile extends BaseEntity {
     // 사업자등록증 사진 (S3 URL)
     private String businessRegistrationImageUrl;
 
+    // 진행 가능한 이사 규모. 가정 이사는 허가가 필요해 승인 후에는 파트너가 직접 바꿀 수 없다.
+    @Builder.Default
+    @BatchSize(size = 64)
+    @ElementCollection
+    @CollectionTable(name = "partner_moving_scales", joinColumns = @JoinColumn(name = "partner_profile_id"))
+    @Column(name = "moving_scale", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private Set<MovingScale> movingScales = new HashSet<>();
+
+    // 활동 지역(시·도)
+    @Builder.Default
+    @BatchSize(size = 64)
+    @ElementCollection
+    @CollectionTable(name = "partner_service_regions", joinColumns = @JoinColumn(name = "partner_profile_id"))
+    @Column(name = "region", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private Set<ServiceRegion> serviceRegions = new HashSet<>();
+
+    // 보유 트럭 수. 영업 정보를 등록하기 전에는 null.
+    private Integer oneTonTruckCount;
+
+    private Integer twoPointFiveTonTruckCount;
+
+    private Integer fiveTonTruckCount;
+
+    // 이사가 가능한 요일
+    @Builder.Default
+    @BatchSize(size = 64)
+    @ElementCollection
+    @CollectionTable(name = "partner_available_days", joinColumns = @JoinColumn(name = "partner_profile_id"))
+    @Column(name = "day_of_week", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private Set<DayOfWeek> availableDays = new HashSet<>();
+
+    // 가능한 요일이지만 쉬는 날짜
+    @Builder.Default
+    @BatchSize(size = 64)
+    @ElementCollection
+    @CollectionTable(name = "partner_closed_dates", joinColumns = @JoinColumn(name = "partner_profile_id"))
+    @Column(name = "closed_date", nullable = false)
+    private Set<LocalDate> closedDates = new HashSet<>();
+
     // 관리자 승인 여부. 승인 전까지는 파트너 권한이 있어도 노출/매칭에서 제외.
     @Enumerated(EnumType.STRING)
     private ApprovalStatus approvalStatus;
@@ -91,6 +141,36 @@ public class PartnerProfile extends BaseEntity {
             this.approvalStatus = ApprovalStatus.PENDING;
             this.rejectionReason = null;
         }
+    }
+
+    public void updateMovingScales(Set<MovingScale> movingScales) {
+        replace(this.movingScales, movingScales);
+    }
+
+    public void updateServiceInfo(Set<ServiceRegion> serviceRegions, int oneTonTruckCount,
+                                  int twoPointFiveTonTruckCount, int fiveTonTruckCount,
+                                  Set<DayOfWeek> availableDays, Set<LocalDate> closedDates) {
+        replace(this.serviceRegions, serviceRegions);
+        this.oneTonTruckCount = oneTonTruckCount;
+        this.twoPointFiveTonTruckCount = twoPointFiveTonTruckCount;
+        this.fiveTonTruckCount = fiveTonTruckCount;
+        replace(this.availableDays, availableDays);
+        replace(this.closedDates, closedDates);
+    }
+
+    public int getTruckCapacityKg() {
+        return hasServiceInfo()
+                ? oneTonTruckCount * 1_000 + twoPointFiveTonTruckCount * 2_500 + fiveTonTruckCount * 5_000
+                : 0;
+    }
+
+    public boolean hasServiceInfo() {
+        return oneTonTruckCount != null;
+    }
+
+    private static <T> void replace(Set<T> current, Set<T> next) {
+        current.clear();
+        current.addAll(next);
     }
 
     public void approve() {

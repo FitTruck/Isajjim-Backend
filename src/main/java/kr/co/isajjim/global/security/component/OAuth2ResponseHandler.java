@@ -44,7 +44,7 @@ public class OAuth2ResponseHandler {
             // 관리자 페이지에는 리프레시 토큰을 전달하지 않는다. 프래그먼트는 서버 요청에 포함되지 않는다.
             target.fragment(params.containsKey("accessToken")
                     ? "accessToken=" + params.get("accessToken") : "error=oauth2_login_failed");
-        } else if ("isajjim".equals(uri.getScheme()) || redirects.legacyWebQuery()) {
+        } else if (OAuth2RedirectProperties.isApp(uri) || redirects.legacyWebQuery()) {
             params.forEach(target::queryParam);
         } else {
             target.fragment(params.containsKey("accessToken")

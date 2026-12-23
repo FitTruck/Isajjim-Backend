@@ -9,11 +9,15 @@ import com.google.auth.oauth2.AccessToken;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
+import kr.co.isajjim.domains.chat.application.dto.response.ChatMessageResponse;
+import kr.co.isajjim.domains.chat.domain.constant.ChatRole;
 import kr.co.isajjim.domains.chat.domain.constant.DeviceType;
+import kr.co.isajjim.domains.chat.domain.constant.MessageType;
 import kr.co.isajjim.domains.chat.domain.service.DeviceTokenService;
 import kr.co.isajjim.domains.chat.domain.service.FcmNotificationService;
 import kr.co.isajjim.domains.chat.persistence.entity.DeviceToken;
 import kr.co.isajjim.domains.chat.persistence.repository.DeviceTokenRepository;
+import kr.co.isajjim.domains.user.domain.service.PartnerProfileService;
 import kr.co.isajjim.domains.user.domain.service.UserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,10 +25,12 @@ import org.springframework.data.domain.Limit;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,10 +38,11 @@ import static org.mockito.Mockito.*;
 
 class FcmNotificationServiceTest {
 
-    @DisplayName("푸시 전송에 실패한 기기 토큰 중 등록 해제된 토큰만 삭제한다.")
+    @DisplayName("업체의 메시지는 업체명과 받는 역할을 담아 보내고, 실패한 기기 토큰 중 등록 해제된 토큰만 삭제한다.")
     @Test
     void firebaseMessagingWithLocalTransportRemovesOnlyUnregisteredTokens() {
         AtomicInteger requests = new AtomicInteger();
+        List<String> bodies = new CopyOnWriteArrayList<>();
         var transport = new MockHttpTransport() {
             @Override
             public LowLevelHttpRequest buildRequest(String method, String url) {
@@ -43,6 +50,7 @@ class FcmNotificationServiceTest {
                     @Override
                     public LowLevelHttpResponse execute() throws IOException {
                         requests.incrementAndGet();
+                        bodies.add(getContentAsString());
                         var response = new MockLowLevelHttpResponse().setContentType("application/json");
                         if (getContentAsString().contains("expired-device")) {
                             return response.setStatusCode(404).setContent("""
@@ -64,11 +72,18 @@ class FcmNotificationServiceTest {
         try {
             var repository = mock(DeviceTokenRepository.class);
             var service = mock(DeviceTokenService.class);
+            var partners = mock(PartnerProfileService.class);
+            when(partners.findCompanyName(2L)).thenReturn(Optional.of("이삿찜 이사"));
             when(repository.findByUserIdAndIdGreaterThanOrderById(eq(1L), eq(0L), any(Limit.class)))
                     .thenReturn(List.of(device("current-device"), device("expired-device")));
-            var notifications = new FcmNotificationService(app, repository, service, mock(UserService.class));
-            notifications.sendNotification(1L, "test", "message", Map.of("roomId", "3"));
+            var notifications = new FcmNotificationService(app, repository, service, mock(UserService.class),
+                    partners);
+            notifications.sendMessageNotification(1L,
+                    new ChatMessageResponse(9L, 3L, 2L, "안녕하세요", MessageType.TEXT, LocalDateTime.now()),
+                    ChatRole.PARTNER, ChatRole.CUSTOMER);
             assertThat(requests.get()).isEqualTo(2);
+            assertThat(bodies).allSatisfy(body -> assertThat(body)
+                    .contains("\"title\":\"이삿찜 이사\"", "\"target\":\"CUSTOMER\"", "\"roomId\":\"3\"", "\"type\":\"CHAT_MESSAGE\""));
             verify(service).deleteInvalidTokens(1L, List.of("expired-device"));
         } finally {
             app.delete();

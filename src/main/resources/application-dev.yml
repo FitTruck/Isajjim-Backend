@@ -24,3 +24,4 @@ oauth2:
     - ${FRONTEND_URL}
     - ${DEV_BASE_URL}
     - isajjim://oauth2/callback
+    - isajjim-partner://oauth2/callback

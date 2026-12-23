@@ -1,10 +1,15 @@
 package kr.co.isajjim.domains.user.application.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import kr.co.isajjim.domains.user.domain.constant.MovingScale;
 import org.hibernate.validator.constraints.URL;
+
+import java.util.Set;
 
 public record PartnerApplicationRequest(
         @Schema(description = "업체명", example = "이삿찜 이사")
@@ -35,6 +40,14 @@ public record PartnerApplicationRequest(
         @Schema(description = "사업자등록증 이미지 URL", example = "https://example.com/business-registration.jpg")
         @NotBlank
         @Size(max = 255) @URL
-        String businessRegistrationImageUrl
+        String businessRegistrationImageUrl,
+
+        @Schema(description = "진행 가능한 이사 규모. 생략하면 기존 값을 유지합니다.", example = "[\"SMALL\"]")
+        @Size(min = 1)
+        Set<@NotNull MovingScale> movingScales,
+
+        @Schema(description = "영업 정보. 생략하면 기존 값을 유지합니다.")
+        @Valid
+        PartnerServiceInfoRequest serviceInfo
 ) {
 }

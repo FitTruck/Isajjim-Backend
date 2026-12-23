@@ -1,6 +1,7 @@
 package kr.co.isajjim.domains.user.domain.service;
 
 import kr.co.isajjim.domains.user.application.request.PartnerApplicationRequest;
+import kr.co.isajjim.domains.user.application.request.PartnerServiceInfoRequest;
 import kr.co.isajjim.domains.user.domain.constant.ApprovalStatus;
 import kr.co.isajjim.domains.user.persistence.entity.PartnerProfile;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
@@ -12,6 +13,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -31,6 +38,45 @@ public class PartnerProfileService {
             throw new BaseException(ResponseCode.FORBIDDEN);
         }
         return profile;
+    }
+
+    public PartnerProfile getApprovedByUserIdForUpdate(Long userId) {
+        PartnerProfile profile = partnerProfileRepository.findByUserIdForUpdate(userId)
+                .orElseThrow(() -> new BaseException(ResponseCode.NOT_FOUND_PARTNER_PROFILE));
+        if (profile.getApprovalStatus() != ApprovalStatus.APPROVED) {
+            throw new BaseException(ResponseCode.FORBIDDEN);
+        }
+        return profile;
+    }
+
+    public PartnerProfile getApprovedByUserId(Long userId) {
+        PartnerProfile profile = getByUserId(userId);
+        if (profile.getApprovalStatus() != ApprovalStatus.APPROVED) {
+            throw new BaseException(ResponseCode.FORBIDDEN);
+        }
+        return profile;
+    }
+
+    public List<PartnerProfile> getByUserIds(Collection<Long> userIds) {
+        return userIds.isEmpty() ? List.of() : partnerProfileRepository.findByUserIds(userIds);
+    }
+
+    public Set<Long> getApprovedUserIds(Collection<Long> userIds) {
+        return getByUserIds(userIds).stream()
+                .filter(profile -> profile.getApprovalStatus() == ApprovalStatus.APPROVED)
+                .map(profile -> profile.getUser().getId())
+                .collect(Collectors.toSet());
+    }
+
+    // 심사받지 않은 업체명이 고객에게 보이지 않도록 승인된 업체만 찾는다.
+    public Optional<String> findCompanyName(Long userId) {
+        return partnerProfileRepository.findByUser_Id(userId)
+                .filter(profile -> profile.getApprovalStatus() == ApprovalStatus.APPROVED)
+                .map(PartnerProfile::getCompanyName);
+    }
+
+    public void deleteByUserId(Long userId) {
+        partnerProfileRepository.findByUserIdForUpdate(userId).ifPresent(partnerProfileRepository::delete);
     }
 
     public PartnerProfile getByUserId(Long userId) {
@@ -62,6 +108,7 @@ public class PartnerProfileService {
                 request.introduction(),
                 request.businessRegistrationImageUrl()
         );
+        applyMatchingInfo(partnerProfile, request);
         return partnerProfileRepository.save(partnerProfile);
     }
 
@@ -76,6 +123,29 @@ public class PartnerProfileService {
                 request.introduction(),
                 request.businessRegistrationImageUrl()
         );
+        applyMatchingInfo(partnerProfile, request);
+    }
+
+    @Transactional
+    public void updateServiceInfo(PartnerProfile partnerProfile, PartnerServiceInfoRequest request) {
+        partnerProfile.updateServiceInfo(
+                request.regions(),
+                request.oneTonTruckCount(),
+                request.twoPointFiveTonTruckCount(),
+                request.fiveTonTruckCount(),
+                request.availableDays(),
+                request.closedDates() == null ? Set.of() : request.closedDates()
+        );
+    }
+
+    // 이 항목들을 보내지 않는 기존 앱에서 신청을 수정해도 저장된 값을 지우지 않는다.
+    private void applyMatchingInfo(PartnerProfile partnerProfile, PartnerApplicationRequest request) {
+        if (request.movingScales() != null) {
+            partnerProfile.updateMovingScales(request.movingScales());
+        }
+        if (request.serviceInfo() != null) {
+            updateServiceInfo(partnerProfile, request.serviceInfo());
+        }
     }
 
     @Transactional

@@ -1,6 +1,7 @@
 package kr.co.isajjim.domains.chat.persistence.entity;
 
 import jakarta.persistence.*;
+import kr.co.isajjim.domains.chat.domain.constant.ChatRole;
 import kr.co.isajjim.global.base.entity.BaseEntity;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -29,6 +30,9 @@ public class ChatRoom extends BaseEntity {
     @Column(name = "target_id", nullable = false)
     private Long targetId;
 
+    // 업체로 참여한 유저 ID. 업체와 고객의 대화가 아니면 null.
+    private Long partnerId;
+
     @Column(length = 2000)
     private String lastMessageContent;
 
@@ -40,11 +44,33 @@ public class ChatRoom extends BaseEntity {
     @Column(nullable = false)
     private int targetUnreadCount;
 
+    @Column(nullable = false)
+    private boolean blockedByCreator;
+
+    @Column(nullable = false)
+    private boolean blockedByTarget;
+
     public static ChatRoom create(Long creatorId, Long targetId) {
         ChatRoom room = new ChatRoom();
         room.creatorId = creatorId;
         room.targetId = targetId;
         return room;
+    }
+
+    public void updateBlocked(Long userId, boolean blocked) {
+        if (userId.equals(creatorId)) {
+            this.blockedByCreator = blocked;
+        } else {
+            this.blockedByTarget = blocked;
+        }
+    }
+
+    public boolean isBlocked() {
+        return blockedByCreator || blockedByTarget;
+    }
+
+    public ChatRole getRoleOf(Long userId) {
+        return userId.equals(partnerId) ? ChatRole.PARTNER : ChatRole.CUSTOMER;
     }
 
     public void updateLastMessage(String content) {
