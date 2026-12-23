@@ -9,6 +9,7 @@ import kr.co.isajjim.domains.user.domain.constant.UserStatus;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.domains.user.persistence.repository.UserRepository;
 import kr.co.isajjim.global.security.ResourceRateLimiter;
+import kr.co.isajjim.global.security.auth.CustomUserDetails;
 import kr.co.isajjim.global.security.client.google.GoogleAuthClient;
 import kr.co.isajjim.global.security.client.naver.NaverAuthClient;
 import kr.co.isajjim.global.security.component.OAuthOidcHelper;
@@ -36,6 +37,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -110,6 +112,70 @@ class IsajjimApplicationTests {
             var user = users.findBySocialProviderAndSocialId(SocialProvider.GOOGLE, id).orElseThrow();
             assertThat(user.getSocialRefreshToken()).isEqualTo(code.equals("first") ? null : "social-refresh");
         }
+    }
+
+    @DisplayName("영업 정보 수정은 파트너 권한이 있어야 하고, 잘못된 값은 400으로 거절한다.")
+    @Test
+    void serviceInfoRequiresPartnerRoleAndValidBody() throws Exception {
+        String url = "/api/v1/partner/service-info";
+        String body = """
+                {"regions":["SEOUL"],"oneTonTruckCount":%d,"twoPointFiveTonTruckCount":0,"fiveTonTruckCount":0,
+                 "availableDays":["MONDAY"]}
+                """;
+        var user = user(CustomUserDetails.from(-1L, Role.USER, UserStatus.ACTIVE, null));
+        var partner = user(CustomUserDetails.from(-1L, Role.PARTNER, UserStatus.ACTIVE, null));
+
+        mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON).content(body.formatted(1)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put(url).with(user).contentType(MediaType.APPLICATION_JSON).content(body.formatted(1)))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(url).with(partner).contentType(MediaType.APPLICATION_JSON).content(body.formatted(0)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put(url).with(partner).contentType(MediaType.APPLICATION_JSON).content(body.formatted(1)))
+                .andExpect(status().isNotFound());
+    }
+
+    @DisplayName("업체 견적 API는 파트너만 쓸 수 있고, 잘못된 금액·날짜·상태는 400으로 거절한다.")
+    @Test
+    void partnerQuoteApiChecksRoleAndInput() throws Exception {
+        String base = "/api/v1/partner";
+        var user = user(CustomUserDetails.from(-1L, Role.USER, UserStatus.ACTIVE, null));
+        var partner = user(CustomUserDetails.from(-1L, Role.PARTNER, UserStatus.ACTIVE, null));
+
+        mvc.perform(get(base + "/quote-requests")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/v1/partner/quote-requests/{quoteRequestId}/quote'].put").exists())
+                .andExpect(jsonPath("$.components.schemas.PartnerServiceInfoRequest.properties.truckRegistered").doesNotExist());
+        mvc.perform(get(base + "/quote-requests").with(user)).andExpect(status().isForbidden());
+        mvc.perform(get(base + "/quote-requests").with(partner)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("PARTNER-001"));
+        mvc.perform(get(base + "/quote-requests").param("status", "UNKNOWN").with(partner)).andExpect(status().isBadRequest());
+        mvc.perform(get(base + "/schedule").param("from", "2027-01-01").param("to", "2027-01-31").with(partner))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(base + "/schedule").param("from", "2027-02-01").param("to", "2027-01-01").with(partner))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put(base + "/quote-requests/1/quote").with(partner).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"price\":0}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(base + "/settlements").with(user)).andExpect(status().isForbidden());
+        mvc.perform(get(base + "/settlements").with(partner)).andExpect(status().isOk());
+        mvc.perform(put(base + "/settlement-account").with(partner).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bankName\":\"국민은행\",\"accountNumber\":\"12-34\",\"holderName\":\"이사찜\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/admin/quote-requests/1/complete").with(partner)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/settlements").with(partner)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/chat-reports").with(partner)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/chat-reports/1/messages").with(partner)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/v1/chat/rooms/999999/block").with(user)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CHAT-001"));
+        mvc.perform(post("/api/v1/chat/rooms/999999/reports").with(user).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"detail\":\"이유 없음\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/quote-requests/999999/payments").with(user)).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("PAYMENT-001"));
+        mvc.perform(get("/api/v1/quote-requests").param("sort", "unknown").with(user)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").isEmpty());
+        mvc.perform(post("/api/v1/quote-requests/999999/complete").with(user)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("QUOTE-001"));
     }
 
     @DisplayName("AI 콜백은 본문을 읽기 전에 내부 토큰을 검증하고, 토큰 헤더가 중복되면 거부한다.")

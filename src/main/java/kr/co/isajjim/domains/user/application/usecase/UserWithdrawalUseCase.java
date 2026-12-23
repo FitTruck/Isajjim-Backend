@@ -2,6 +2,8 @@ package kr.co.isajjim.domains.user.application.usecase;
 
 import kr.co.isajjim.domains.chat.domain.service.DeviceTokenService;
 import kr.co.isajjim.domains.refreshtoken.domain.service.RefreshTokenService;
+import kr.co.isajjim.domains.quote.domain.service.QuoteClosingService;
+import kr.co.isajjim.domains.user.domain.service.PartnerProfileService;
 import kr.co.isajjim.domains.user.domain.service.UserService;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.global.annotation.UseCase;
@@ -28,6 +30,8 @@ public class UserWithdrawalUseCase {
     private final RestTemplate restTemplate;
     private final RefreshTokenService refreshTokenService;
     private final DeviceTokenService deviceTokenService;
+    private final PartnerProfileService partnerProfileService;
+    private final QuoteClosingService quoteClosingService;
 
     @Value("${spring.security.oauth2.client.registration.kakao.admin-key:}")
     private String kakaoAdminKey;
@@ -36,6 +40,9 @@ public class UserWithdrawalUseCase {
     public void withdraw(Long userId) {
         UserEntity deleted = transactions.execute(status -> {
             UserEntity user = userService.getUserForUpdate(userId);
+            // MySQL은 첫 일반 조회 시점의 데이터를 계속 보여주므로, 업체를 잠근 뒤에 예약을 확인한다.
+            partnerProfileService.deleteByUserId(userId);
+            quoteClosingService.closeForWithdrawal(userId);
             deviceTokenService.unregisterAll(userId);
             userService.deleteUser(user);
             // FK 제약 검사 후 세션을 폐기한다. Redis가 실패하면 삭제도 롤백한다.

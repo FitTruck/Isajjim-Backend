@@ -12,6 +12,11 @@ import kr.co.isajjim.domains.chat.persistence.repository.DeviceTokenRepository;
 import kr.co.isajjim.domains.credit.persistence.entity.CreditChargeOrder;
 import kr.co.isajjim.domains.credit.persistence.repository.CreditChargeOrderRepository;
 import kr.co.isajjim.domains.refreshtoken.domain.service.RefreshTokenService;
+import kr.co.isajjim.domains.payment.domain.service.FeePolicy;
+import kr.co.isajjim.domains.payment.domain.service.MovingPaymentService;
+import kr.co.isajjim.domains.payment.domain.service.SettlementService;
+import kr.co.isajjim.domains.quote.domain.service.QuoteClosingService;
+import kr.co.isajjim.domains.quote.domain.service.QuoteService;
 import kr.co.isajjim.domains.user.application.request.PartnerApprovalRequest;
 import kr.co.isajjim.domains.user.application.usecase.AdminPartnerUseCase;
 import kr.co.isajjim.domains.user.application.usecase.PartnerApplicationUseCase;
@@ -57,7 +62,8 @@ import static org.mockito.Mockito.*;
 @DataJpaTest(showSql = false, properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @ActiveProfiles("test")
 @Import({ChatUseCase.class, ChatService.class, UserService.class, PartnerProfileService.class,
-        PartnerApplicationUseCase.class, AdminPartnerUseCase.class, DeviceTokenService.class, UserWithdrawalUseCase.class})
+        PartnerApplicationUseCase.class, AdminPartnerUseCase.class, QuoteService.class, QuoteClosingService.class,
+        MovingPaymentService.class, SettlementService.class, FeePolicy.class, DeviceTokenService.class, UserWithdrawalUseCase.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class AccountIntegrationTest {
 
@@ -106,16 +112,17 @@ class AccountIntegrationTest {
 
             var stats = emf.unwrap(SessionFactory.class).getStatistics();
             stats.clear();
-            var list = chats.getChatRooms(b);
-            assertThat(stats.getPrepareStatementCount()).isOne();
+            var list = chats.getChatRooms(b, null);
+            // 방 목록 한 번, 견적 한 번
+            assertThat(stats.getPrepareStatementCount()).isEqualTo(2);
             assertThat(list).singleElement().satisfies(view -> {
                 assertThat(view.unreadCount()).isEqualTo(8);
                 assertThat(view.target().name()).isEqualTo("Alice");
             });
-            assertThat(chats.getChatRooms(a).get(0).unreadCount()).isZero();
+            assertThat(chats.getChatRooms(a, null).get(0).unreadCount()).isZero();
             assertThat(chats.getMessages(room.roomId(), 0, 3, b).hasNext()).isTrue();
             chats.markAsRead(room.roomId(), b);
-            assertThat(chats.getChatRooms(b).get(0).unreadCount()).isZero();
+            assertThat(chats.getChatRooms(b, null).get(0).unreadCount()).isZero();
             assertThatThrownBy(() -> chats.getMessages(room.roomId(), 0, 3, -1L))
                     .extracting("responseCode").isEqualTo(ResponseCode.CHAT_ROOM_ACCESS_DENIED);
             assertThatThrownBy(() -> chats.getOrCreateRoom(a, a))

@@ -61,6 +61,7 @@ Gradle 테스트 JVM에 다음 시스템 속성을 별도 초기화 스크립트
 | `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `AWS_REGION`, `AWS_S3_BUCKET` | S3 서명·삭제용 접근 키 쌍, 리전, 버킷 이름 |
 | `TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY`, `TOSS_BASE_URL` | 같은 환경의 결제 키 쌍과 API 기본 HTTPS URL |
 | `TOSS_SUCCESS_URL`, `TOSS_FAIL_URL`, `TOSS_KRW_PER_CREDIT` | 결제 성공·실패 시 돌아갈 URL과 크레딧당 원화 금액. 양의 정수이며 기본값은 1이다. |
+| `MOVING_FEE_RATE_PERCENT`, `MOVING_PAYMENT_SUCCESS_URL`, `MOVING_PAYMENT_FAIL_URL` | 이사 비용 결제 수수료율(%)과 돌아갈 URL. 수수료율이 비어 있으면 결제가 꺼진다. |
 
 Firebase는 기본적으로 `configs/firebaseKey.json`을 읽는다. VM처럼 애플리케이션 기본 사용자 인증 정보(ADC)를 쓰면 `INFRA_FIREBASE_USE_ADC=true`로 설정한다.
 

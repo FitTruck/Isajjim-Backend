@@ -1,5 +1,6 @@
 package kr.co.isajjim.domains.user.application.usecase;
 
+import kr.co.isajjim.domains.quote.domain.service.QuoteClosingService;
 import kr.co.isajjim.domains.user.application.mapper.PartnerProfileMapper;
 import kr.co.isajjim.domains.user.application.request.PartnerApprovalRequest;
 import kr.co.isajjim.domains.user.application.response.PartnerProfileResponse;
@@ -25,6 +26,7 @@ public class AdminPartnerUseCase {
 
     private final PartnerProfileService partnerProfileService;
     private final UserService userService;
+    private final QuoteClosingService quoteClosingService;
     private final ApplicationEventPublisher eventPublisher;
 
     public Page<PartnerProfileResponse> getList(ApprovalStatus approvalStatus, String keyword, Pageable pageable) {
@@ -71,5 +73,6 @@ public class AdminPartnerUseCase {
         if (profile.getUser().getRole() == Role.PARTNER) {
             userService.updateRole(profile.getUser(), Role.USER);
         }
+        quoteClosingService.closeForRevokedPartner(profile.getUser().getId());
     }
 }

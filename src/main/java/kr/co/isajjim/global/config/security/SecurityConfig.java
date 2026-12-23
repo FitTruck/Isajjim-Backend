@@ -72,6 +72,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/agree-terms", "/api/v1/auth/logout", "/api/v1/users/withdrawal")
                             .authenticated()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/partner/**").hasRole("PARTNER")
                         .requestMatchers("/api/v1/partner-credits/**").hasRole("PARTNER")
                         .anyRequest().hasAnyRole("USER", "PARTNER", "ADMIN"))
                 .oauth2Login(configurer -> configurer

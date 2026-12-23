@@ -18,12 +18,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class OAuth2ResponseHandlerTest {
 
     private final OAuth2RedirectProperties redirects = new OAuth2RedirectProperties(List.of(
-            "https://app.example.org", "isajjim://oauth2/callback", "http://localhost:8081", "http://remote.example.org"), false);
+            "https://app.example.org", "isajjim://oauth2/callback", "isajjim-partner://oauth2/callback", "http://localhost:8081", "http://remote.example.org"), false);
     private final OAuth2ResponseHandler handler = new OAuth2ResponseHandler(new JacksonConfig().objectMapper(), redirects);
 
     @DisplayName("허용되지 않은 리다이렉트 주소로는 토큰을 전달하지 않는다.")
     @ParameterizedTest
-    @ValueSource(strings = {"isajjim://other/callback", "isajjim://oauth2/callback?state=fake",
+    @ValueSource(strings = {"isajjim://other/callback", "isajjim-partner://other/callback", "isajjim://oauth2/callback?state=fake",
             "https://app.example.org@untrusted.invalid/oauth2/callback", "https://x@app.example.org/oauth2/callback",
             "https://app.example.org/other", "https://app.example.org/oauth2/callback#fragment",
             "https://app.example.org:9090/oauth2/callback", "//app.example.org/oauth2/callback", "http://remote.example.org/oauth2/callback", "bad uri"})
@@ -40,6 +40,8 @@ class OAuth2ResponseHandlerTest {
         var admin = redirect("https://app.example.org/admin/index.html");
         assertThat(admin.getHeader("Location")).isEqualTo("https://app.example.org/admin/index.html#accessToken=test-access");
         var mobile = redirect("isajjim://oauth2/callback");
+        assertThat(redirect("isajjim-partner://oauth2/callback").getHeader("Location"))
+                .startsWith("isajjim-partner://oauth2/callback?").contains("refreshToken=");
         assertThat(mobile.getHeader("Location")).startsWith("isajjim://oauth2/callback?")
                 .contains("accessToken=test-access", "refreshToken=test-refresh");
         assertThat(mobile.getHeader("Cache-Control")).isEqualTo("no-store");

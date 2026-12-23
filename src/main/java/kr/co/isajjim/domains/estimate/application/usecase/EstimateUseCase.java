@@ -63,24 +63,21 @@ public class EstimateUseCase {
 
     @Transactional
     public void updateDefaultInfo(Long estimateId, EstimateUpdateRequest request, Long userId) {
-        Estimate estimate = estimateService.getForUpdate(estimateId);
-        estimate.validateOwner(userId);
+        Estimate estimate = estimateService.getEditable(estimateId, userId);
 
         estimateService.updateDefaultInfo(estimate, request);
     }
 
     @Transactional
     public void updateFurniture(Long estimateId, EstimateFurnitureUpdateRequest request, Long userId) {
-        Estimate estimate = estimateService.getForUpdate(estimateId);
-        estimate.validateOwner(userId);
+        estimateService.getEditable(estimateId, userId);
 
         furnitureService.updateFurnitureQuantity(estimateId, request.furnitureId(), request.quantity());
     }
 
     @Transactional
     public void updateItems(Long estimateId, EstimateItemUpdateRequest request, Long userId) {
-        Estimate estimate = estimateService.getForUpdate(estimateId);
-        estimate.validateOwner(userId);
+        Estimate estimate = estimateService.getEditable(estimateId, userId);
 
         estimateService.updateItems(estimate, request);
     }

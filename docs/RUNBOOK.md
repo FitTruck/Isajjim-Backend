@@ -47,7 +47,7 @@ git -C ../Isajjim-AI apply --check "$PWD/docs/ai-internal-token.patch"
 
 ## 4. MySQL 이관
 
-- [ ] **기존 DB**에서는 결제·환불과 다른 쓰기를 중단하고 진행 중인 요청을 마친다. 백업과 복원 가능 여부를 확인한 후 대상 스키마를 [이관 SQL](mysql-upgrade.sql)과 대조한다.
+- [ ] **기존 DB**에서는 결제·환불과 다른 쓰기를 중단하고 진행 중인 요청을 마친다. 백업과 복원 가능 여부를 확인한 후 대상 스키마를 [이관 SQL](mysql-upgrade.sql)과 대조한다. 업체 앱 기능을 처음 배포할 때는 [업체 앱 SQL](partner-app.sql)도 적용한다.
 - [ ] **`be80050` 기준으로 아직 반영하지 않은 변경만 한 번 적용한다.** MySQL DDL은 문장별로 커밋된다. 중간 실패 시 아래 조회로 반영된 항목부터 확인한다. 전체 파일을 다시 실행하지 않는다.
 - [ ] **새 스키마**에 같은 변경을 중복 적용하지 않는다. 새 빈 개발 DB는 처음 한 번만 `SPRING_JPA_HIBERNATE_DDL_AUTO=update`로 초기화할 수 있다. 배포 시 이 설정을 제거하고 `dev` 프로필의 `validate`를 유지한다. `local` 프로필은 자동 갱신하므로 운영 DB에 연결하지 않는다.
 

@@ -96,6 +96,12 @@ infra:
     fail-url: ${TOSS_FAIL_URL}
     krw-per-credit: ${TOSS_KRW_PER_CREDIT:1}
 
+# 이사 비용 결제. 수수료율(%)을 넣어야 결제가 켜진다.
+payment:
+  fee-rate-percent: ${MOVING_FEE_RATE_PERCENT:}
+  success-url: ${MOVING_PAYMENT_SUCCESS_URL:}
+  fail-url: ${MOVING_PAYMENT_FAIL_URL:}
+
 oauth2:
   legacy-web-query: ${OAUTH2_LEGACY_WEB_QUERY:false}
   allowed-redirect-uris:
@@ -104,6 +110,7 @@ oauth2:
     - http://localhost:8080
     - https://isajjim.kro.kr
     - isajjim://oauth2/callback
+    - isajjim-partner://oauth2/callback
   client:
     provider:
       google:

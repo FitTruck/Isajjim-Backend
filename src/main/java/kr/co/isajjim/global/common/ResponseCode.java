@@ -57,12 +57,49 @@ public enum ResponseCode {
     /*    CHAT    */
     NOT_FOUND_CHAT_ROOM(HttpStatus.NOT_FOUND, "CHAT-001", "채팅방을 찾을 수 없습니다."),
     CHAT_ROOM_ACCESS_DENIED(HttpStatus.FORBIDDEN, "CHAT-002", "채팅방에 접근 권한이 없습니다."),
+    CHAT_REQUIRES_QUOTE(HttpStatus.FORBIDDEN, "CHAT-003", "견적을 보낸 고객에게만 먼저 채팅할 수 있습니다."),
+    CHAT_BLOCKED(HttpStatus.FORBIDDEN, "CHAT-004", "메시지를 보낼 수 없는 대화입니다."),
+    DUPLICATE_CHAT_REPORT(HttpStatus.CONFLICT, "CHAT-005", "이미 신고한 대화입니다. 처리 결과를 기다려주세요."),
+    NOT_FOUND_CHAT_REPORT(HttpStatus.NOT_FOUND, "CHAT-006", "신고를 찾을 수 없습니다."),
+    ALREADY_RESOLVED_CHAT_REPORT(HttpStatus.CONFLICT, "CHAT-007", "이미 처리한 신고입니다."),
 
     /*    Partner    */
     NOT_FOUND_PARTNER_PROFILE(HttpStatus.NOT_FOUND, "PARTNER-001", "요청 파트너 신청 정보를 찾을 수 없습니다."),
     DUPLICATE_PARTNER_APPLICATION(HttpStatus.BAD_REQUEST, "PARTNER-002", "이미 파트너 신청 내역이 존재합니다."),
     INVALID_APPROVAL_STATUS(HttpStatus.BAD_REQUEST, "PARTNER-003", "승인 처리 값은 APPROVED 또는 REJECTED만 가능합니다."),
     REQUIRED_REJECTION_REASON(HttpStatus.BAD_REQUEST, "PARTNER-004", "거부 처리 시 반려 사유는 필수입니다."),
+
+
+    /*    Quote    */
+    NOT_FOUND_QUOTE_REQUEST(HttpStatus.NOT_FOUND, "QUOTE-001", "견적 요청을 찾을 수 없습니다."),
+    INCOMPLETE_ESTIMATE(HttpStatus.BAD_REQUEST, "QUOTE-002", "사진 분석이 끝난 뒤 이사 날짜, 출발지, 도착지, 트럭 수를 입력해주세요."),
+    INVALID_MOVING_DATE(HttpStatus.BAD_REQUEST, "QUOTE-003", "이사 날짜는 내일부터 선택할 수 있습니다."),
+    UNSUPPORTED_REGION(HttpStatus.BAD_REQUEST, "QUOTE-004", "주소의 시·도를 확인할 수 없습니다."),
+    NO_MATCHING_PARTNER(HttpStatus.CONFLICT, "QUOTE-005", "조건에 맞는 업체가 없습니다. 날짜를 바꿔 다시 시도해주세요."),
+    DUPLICATE_QUOTE_REQUEST(HttpStatus.CONFLICT, "QUOTE-006", "이미 견적을 요청한 견적서입니다."),
+    QUOTE_CLOSED(HttpStatus.CONFLICT, "QUOTE-007", "견적 접수가 마감되었습니다."),
+    INVALID_QUOTE_STATUS(HttpStatus.CONFLICT, "QUOTE-008", "현재 상태에서는 처리할 수 없습니다. 새로고침 후 다시 확인해주세요."),
+    QUOTE_PRICE_CHANGED(HttpStatus.CONFLICT, "QUOTE-009", "금액이 바뀌었습니다. 다시 확인해주세요."),
+    ESTIMATE_LOCKED(HttpStatus.CONFLICT, "QUOTE-010", "견적을 요청한 뒤에는 수정할 수 없습니다. 요청을 취소한 뒤 수정해주세요."),
+    MOVING_NOT_STARTED(HttpStatus.CONFLICT, "QUOTE-011", "이사 당일부터 완료할 수 있습니다."),
+    ACTIVE_RESERVATION(HttpStatus.CONFLICT, "QUOTE-012", "예약된 이사를 완료하거나 취소한 뒤 탈퇴할 수 있습니다."),
+    DAILY_QUOTE_REQUEST_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "QUOTE-013", "하루에 요청할 수 있는 횟수를 넘었습니다."),
+    PARTNER_FULLY_BOOKED(HttpStatus.CONFLICT, "QUOTE-014", "업체의 트럭이 그날 이미 예약되었습니다. 다른 업체를 선택해주세요."),
+    CANCEL_PERIOD_ENDED(HttpStatus.CONFLICT, "QUOTE-015", "이사 당일부터는 업체에 취소를 요청해주세요."),
+    UNFINISHED_MOVING(HttpStatus.CONFLICT, "QUOTE-016", "이사 날짜가 된 예약을 먼저 완료하거나 취소해주세요."),
+
+    // 이사 비용 결제와 정산
+    PAYMENT_NOT_AVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT-001", "아직 앱에서 결제할 수 없습니다."),
+    NOT_FOUND_PAYMENT(HttpStatus.NOT_FOUND, "PAYMENT-002", "결제를 찾을 수 없습니다."),
+    PAYMENT_AMOUNT_CHANGED(HttpStatus.CONFLICT, "PAYMENT-003", "결제할 금액이 바뀌었습니다. 금액을 확인하고 다시 결제해주세요."),
+    PAYMENT_IN_PROGRESS(HttpStatus.CONFLICT, "PAYMENT-004", "앞선 결제를 확인하고 있습니다. 잠시 뒤 다시 시도해주세요."),
+    PAYMENT_FAILED(HttpStatus.CONFLICT, "PAYMENT-005", "결제가 승인되지 않았습니다. 다시 결제해주세요."),
+    PAYMENT_REQUIRED(HttpStatus.CONFLICT, "PAYMENT-006", "이사 비용을 모두 결제한 뒤 완료할 수 있습니다."),
+    NOTHING_TO_PAY(HttpStatus.CONFLICT, "PAYMENT-007", "결제할 금액이 없습니다."),
+    NOT_FOUND_SETTLEMENT(HttpStatus.NOT_FOUND, "SETTLEMENT-001", "정산 내역을 찾을 수 없습니다."),
+    ALREADY_PAID_SETTLEMENT(HttpStatus.CONFLICT, "SETTLEMENT-002", "이미 지급한 정산입니다."),
+    SETTLEMENT_ACCOUNT_REQUIRED(HttpStatus.CONFLICT, "SETTLEMENT-003", "업체의 정산 계좌를 먼저 등록해주세요."),
+    UNPAID_SETTLEMENT(HttpStatus.CONFLICT, "SETTLEMENT-004", "정산을 모두 받은 뒤 탈퇴할 수 있습니다."),
 
 
     /*    Credit    */

@@ -9,16 +9,19 @@ import kr.co.isajjim.infra.toss.application.dto.TossPaymentResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeParseException;
+import java.util.Optional;
+import java.util.Set;
 
 @Slf4j
 @Service
 public class TossPaymentClient {
+
+    private static final Set<String> CANCELED_STATUSES = Set.of("CANCELED", "PARTIAL_CANCELED");
 
     private final RestClient client;
 
@@ -38,24 +41,49 @@ public class TossPaymentClient {
                         .body(new TossConfirmRequest(paymentKey, orderId, amount)),
                 ResponseCode.TOSS_PAYMENT_CONFIRM_FAILED);
         if (!payment.matches(paymentKey, orderId, amount) || !"DONE".equals(payment.status())
-                || !amount.equals(payment.balanceAmount()) || payment.approvedAt() == null) {
+                || !amount.equals(payment.balanceAmount())) {
             throw new BaseException(ResponseCode.TOSS_PAYMENT_CONFIRM_FAILED);
         }
-        try {
-            return OffsetDateTime.parse(payment.approvedAt()).toLocalDateTime();
-        } catch (DateTimeParseException e) {
-            throw new BaseException(ResponseCode.TOSS_PAYMENT_CONFIRM_FAILED);
-        }
+        return payment.approvedTime();
     }
 
     public void cancel(String paymentKey, String orderId, Long amount, String reason) {
         TossPaymentResponse payment = execute(client.post()
                         .uri("/v1/payments/{paymentKey}/cancel", paymentKey)
                         .header("Idempotency-Key", "refund-" + orderId)
-                        .body(new TossCancelRequest(reason)),
+                        .body(new TossCancelRequest(reason, null)),
                 ResponseCode.TOSS_PAYMENT_CANCEL_FAILED);
         if (!payment.matches(paymentKey, orderId, amount) || !"CANCELED".equals(payment.status())
                 || !Long.valueOf(0).equals(payment.balanceAmount())) {
+            throw new BaseException(ResponseCode.TOSS_PAYMENT_CANCEL_FAILED);
+        }
+    }
+
+    // 토스에 없거나 결제 키가 잘못됐으면 비어 있다.
+    public Optional<TossPaymentResponse> find(String paymentKey) {
+        try {
+            return Optional.ofNullable(client.get()
+                    .uri("/v1/payments/{paymentKey}", paymentKey)
+                    .retrieve()
+                    .body(TossPaymentResponse.class));
+        } catch (HttpClientErrorException.NotFound | HttpClientErrorException.BadRequest e) {
+            return Optional.empty();
+        } catch (RestClientException e) {
+            log.warn("Toss 결제를 조회할 수 없습니다. type={}", e.getClass().getSimpleName());
+            throw new BaseException(ResponseCode.TOSS_PAYMENT_CONFIRM_FAILED);
+        }
+    }
+
+    // 같은 refundId로 다시 요청해도 한 번만 환불된다.
+    public void cancelPartially(String paymentKey, String orderId, Long totalAmount, Long cancelAmount,
+                                Long balanceAfter, String reason, Long refundId) {
+        TossPaymentResponse payment = execute(client.post()
+                        .uri("/v1/payments/{paymentKey}/cancel", paymentKey)
+                        .header("Idempotency-Key", "refund-" + orderId + "-" + refundId)
+                        .body(new TossCancelRequest(reason, cancelAmount)),
+                ResponseCode.TOSS_PAYMENT_CANCEL_FAILED);
+        if (!payment.matches(paymentKey, orderId, totalAmount) || !CANCELED_STATUSES.contains(payment.status())
+                || !balanceAfter.equals(payment.balanceAmount())) {
             throw new BaseException(ResponseCode.TOSS_PAYMENT_CANCEL_FAILED);
         }
     }

@@ -2,9 +2,11 @@ package kr.co.isajjim.domains.user.application.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import kr.co.isajjim.domains.user.domain.constant.ApprovalStatus;
+import kr.co.isajjim.domains.user.domain.constant.MovingScale;
 import lombok.Builder;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Builder
 public record PartnerProfileResponse(
@@ -34,6 +36,12 @@ public record PartnerProfileResponse(
 
         @Schema(description = "사업자등록증 이미지 URL")
         String businessRegistrationImageUrl,
+
+        @Schema(description = "진행 가능한 이사 규모. 아직 등록하지 않았으면 빈 목록", example = "[\"SMALL\"]")
+        List<MovingScale> movingScales,
+
+        @Schema(description = "영업 정보. 아직 등록하지 않았으면 null")
+        PartnerServiceInfoResponse serviceInfo,
 
         @Schema(description = "승인 상태", example = "PENDING")
         ApprovalStatus approvalStatus,

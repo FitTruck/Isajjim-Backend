@@ -26,6 +26,7 @@ public class ChatMessageListener {
     @Async("taskExecutor")
     @TransactionalEventListener
     public void push(ChatMessageSent event) {
-        notifications.sendMessageNotification(event.recipientId(), event.message());
+        notifications.sendMessageNotification(event.recipientId(), event.message(),
+                event.senderView().myRole(), event.recipientView().myRole());
     }
 }
