@@ -43,6 +43,8 @@ class GeminiCallerTest {
 
     /** "키/모델"별 응답 상태. 정하지 않으면 200이고, 0이면 답하지 않는다. */
     private final Map<String, Integer> statuses = new ConcurrentHashMap<>();
+    /** "키/모델"별로 400과 함께 보낼, 쓸 수 없는 키라는 안내 */
+    private final Map<String, String> invalidKeys = new ConcurrentHashMap<>();
     private final List<String> calls = new CopyOnWriteArrayList<>();
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private HttpServer server;
@@ -91,6 +93,16 @@ class GeminiCallerTest {
         statuses.put("paid-key/best", status);
         assertThat(call()).isEqualTo("best");
         assertThat(calls).containsExactly("paid-key/best", "free-key/best");
+    }
+
+    @DisplayName("첫 키가 잘못됐거나 만료돼 400으로 거절돼도 다음 키를 쓰고, 로그에 오류 본문을 남기지 않는다.")
+    @ParameterizedTest
+    @ValueSource(strings = {"API key not valid. Please pass a valid API key.", "API key expired. Please renew the API key."})
+    void skipsInvalidKey(String message, CapturedOutput output) {
+        invalidKeys.put("paid-key/best", message);
+        assertThat(call()).isEqualTo("best");
+        assertThat(calls).containsExactly("paid-key/best", "free-key/best");
+        assertThat(output).contains("HTTP 400").doesNotContain("paid-key", "free-key", message, "API_KEY_INVALID");
     }
 
     @DisplayName("요청 자체가 잘못되면 다른 모델이나 키로 다시 보내지 않는다.")
@@ -185,11 +197,17 @@ class GeminiCallerTest {
             String model = request.getRequestURI().getPath().replaceAll(".*/models/|:generateContent", "");
             String call = request.getRequestHeaders().getFirst("x-goog-api-key") + "/" + model;
             calls.add(call);
-            int status = statuses.getOrDefault(call, 200);
+            String invalidKey = invalidKeys.get(call);
+            int status = invalidKey != null ? 400 : statuses.getOrDefault(call, 200);
             if (status == 0) {
                 Thread.sleep(5_000);
             }
-            byte[] body = (status == 200
+            byte[] body = (invalidKey != null
+                    ? """
+                    {"error":{"code":400,"message":"%s","status":"INVALID_ARGUMENT","details":[{
+                      "@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"API_KEY_INVALID","domain":"googleapis.com"}]}}
+                    """.formatted(invalidKey)
+                    : status == 200
                     ? "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"%s\"}]},\"finishReason\":\"STOP\"}]}".formatted(model)
                     : "{\"error\":{\"code\":%d,\"message\":\"provider detail\"}}".formatted(status)).getBytes(StandardCharsets.UTF_8);
             request.getResponseHeaders().set("Content-Type", "application/json");

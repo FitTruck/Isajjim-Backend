@@ -54,11 +54,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -412,7 +414,7 @@ class EstimateAnalysisTest {
         var service = new AIService(RestClient.create(), analysis, "", AiMode.GEMINI, provider, "");
         Estimate analyzed = pending(1);
         Estimate broken = pending(1);
-        when(analyzer.analyze(any())).thenAnswer(call -> {
+        when(analyzer.analyze(any(), any())).thenAnswer(call -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             assertThat(status(analyzed.getId())).isEqualTo(AIStatus.PROCESSING);
             return new AIAnalysisResponse(List.of(result(analyzed, 0)), null);
@@ -428,6 +430,31 @@ class EstimateAnalysisTest {
         assertThat(status(broken.getId())).isEqualTo(AIStatus.FAILED);
         verify(sse).complete(analyzed.getId(), "COMPLETED");
         verify(sse).complete(broken.getId(), "FAILED");
+    }
+
+    @DisplayName("직접 분석하는 동안 제한 시간이 지나면 분석기에 중단을 알리고, 견적은 실패로 한 번만 끝난다.")
+    @Test
+    void directAnalysisIsToldToStopAfterTheTimeout() {
+        var analyzer = mock(PhotoAnalyzer.class);
+        ObjectProvider<PhotoAnalyzer> provider = mock();
+        when(provider.getObject()).thenReturn(analyzer);
+        var service = new AIService(RestClient.create(), analysis, "", AiMode.GEMINI, provider, "");
+        Estimate target = pending(1);
+        Long id = target.getId();
+        List<Boolean> processing = new ArrayList<>();
+        when(analyzer.analyze(any(), any())).thenAnswer(call -> {
+            BooleanSupplier signal = call.getArgument(1);
+            processing.add(signal.getAsBoolean());
+            timeouts.expireStalled(LocalDateTime.now().plusMinutes(11));
+            processing.add(signal.getAsBoolean());
+            throw new IllegalStateException("stopped");
+        });
+
+        service.analyzeFurniture(id, List.of(new ImageAnalysisDto(target.getImages().get(0).getId(), PHOTO)));
+
+        assertThat(processing).containsExactly(true, false);
+        assertThat(status(id)).isEqualTo(AIStatus.FAILED);
+        verify(sse, times(1)).complete(id, "FAILED");
     }
 
     @DisplayName("제한 시간 안에 AI 결과가 오지 않으면 분석은 실패 처리되고, 늦게 온 결과는 무시된다.")

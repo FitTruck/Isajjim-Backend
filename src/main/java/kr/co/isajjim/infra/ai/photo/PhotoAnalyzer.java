@@ -21,6 +21,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
+import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 
 /**
@@ -92,10 +93,11 @@ public class PhotoAnalyzer {
         }
     }
 
-    public AIAnalysisResponse analyze(List<ImageAnalysisDto> images) {
+    /** processing이 false가 되면 견적이 이미 끝난 것이므로 남은 사진을 내려받거나 모델에 보내지 않고 실패한다. */
+    public AIAnalysisResponse analyze(List<ImageAnalysisDto> images, BooleanSupplier processing) {
         Scenes scenes = new Scenes();
         List<Future<Shot>> tasks = IntStream.range(0, images.size())
-                .mapToObj(i -> photos.submit(() -> analyze(i, images.get(i), images.size() > 1, scenes)))
+                .mapToObj(i -> photos.submit(() -> analyze(i, images.get(i), images.size() > 1, scenes, processing)))
                 .toList();
         try {
             return new AIAnalysisResponse(results(images, collect(tasks)), null);
@@ -104,11 +106,13 @@ public class PhotoAnalyzer {
         }
     }
 
-    private Shot analyze(int index, ImageAnalysisDto image, boolean compare, Scenes scenes) {
+    private Shot analyze(int index, ImageAnalysisDto image, boolean compare, Scenes scenes, BooleanSupplier processing) {
         scenes.requireNoFailure();
         try {
+            requireProcessing(processing);
             Prepared prepared = prepare(index, downloader.download(image.url()), compare, scenes);
             scenes.requireNoFailure();
+            requireProcessing(processing);
             List<Detection> detections = prepared.source() == index
                     ? vision.detect(prepared.jpeg(), prepared.size(), image.id()) : List.of();
             return new Shot(prepared.source(), prepared.size(), detections, prepared.features());
@@ -118,6 +122,12 @@ public class PhotoAnalyzer {
             log.warn("사진 분석 실패. imageId={}, reason={}", image.id(),
                     e instanceof PhotoAnalysisException ? e.getMessage() : e.getClass().getSimpleName());
             throw e;
+        }
+    }
+
+    private static void requireProcessing(BooleanSupplier processing) {
+        if (!processing.getAsBoolean()) {
+            throw new PhotoAnalysisException("이미 끝난 견적이라 중단");
         }
     }
 

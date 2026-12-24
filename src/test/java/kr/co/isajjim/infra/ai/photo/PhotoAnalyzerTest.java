@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static kr.co.isajjim.infra.ai.photo.TestPhotos.*;
 import static org.assertj.core.api.Assertions.*;
@@ -26,6 +27,7 @@ class PhotoAnalyzerTest {
     private final GeminiVision vision = mock(GeminiVision.class);
     private final PhotoAnalyzer analyzer = new PhotoAnalyzer(downloader, vision, 1);
     private final List<ImageAnalysisDto> images = new ArrayList<>();
+    private final AtomicBoolean processing = new AtomicBoolean(true);
 
     @AfterEach
     void shutdown() {
@@ -130,6 +132,38 @@ class PhotoAnalyzerTest {
         verify(vision, never()).detect(any(), any(), eq(2L));
     }
 
+    @DisplayName("분석 중에 견적이 시간 초과로 끝나면 남은 사진은 내려받지도 모델에 보내지도 않는다.")
+    @Test
+    void stopsStartingPhotosWhenTheEstimateHasEnded() {
+        photo(png(room(1)));
+        photo(png(room(2)));
+        photo(png(room(3)));
+        when(vision.detect(any(), any(), eq(1L))).thenAnswer(call -> {
+            processing.set(false);
+            return List.of();
+        });
+
+        assertThatThrownBy(this::analyze).isInstanceOf(PhotoAnalysisException.class);
+
+        verify(downloader, times(1)).download(any());
+        verify(vision, times(1)).detect(any(), any(), any());
+    }
+
+    @DisplayName("사진을 내려받는 동안 견적이 끝나면 그 사진을 모델에 보내지 않는다.")
+    @Test
+    void doesNotSendPhotoWhenTheEstimateEndsDuringDownload() {
+        byte[] file = png(room(1));
+        photo(file);
+        when(downloader.download(any())).thenAnswer(call -> {
+            processing.set(false);
+            return file;
+        });
+
+        assertThatThrownBy(this::analyze).isInstanceOf(PhotoAnalysisException.class);
+
+        verify(vision, never()).detect(any(), any(), any());
+    }
+
     @DisplayName("폭이 1픽셀인 사진이 섞여 있어도 나머지 사진을 분석한다.")
     @Test
     void degeneratePhotoDoesNotFailTheEstimate() {
@@ -155,7 +189,7 @@ class PhotoAnalyzerTest {
     }
 
     private List<ImageResult> analyze() {
-        return analyzer.analyze(images).results();
+        return analyzer.analyze(images, processing::get).results();
     }
 
     private static List<FurnitureInfo> items(List<ImageResult> results, int index) {
