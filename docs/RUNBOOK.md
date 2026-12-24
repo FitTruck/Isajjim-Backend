@@ -22,7 +22,7 @@
 ### GitHub Actions와 Docker Compose
 
 - [ ] [CI](../.github/workflows/ci.yml)와 [CD](../.github/workflows/cd.yml)의 대상을 확인한다. `dev` 푸시만 AWS EC2 서버 한 대에 배포하고, 릴리스 태그는 이미지만 만든다. AWS 권한과 배포 명령은 `Isajjim-Infra` 저장소의 Terraform이 만든다. 저장소 변수 `AWS_DEPLOY_ROLE_ARN`, `AWS_INSTANCE_ID`, `ECR_REPOSITORY_URL`에 Terraform 출력값을 등록해야 배포가 켜진다. 등록 전에는 건너뛴다.
-- [ ] 서버의 배포 폴더에 `.env`와 `configs/firebaseKey.json`을 직접 준비하고 Nginx를 켜 둔다. 비밀 값은 서버에만 두며, 설정을 바꿀 때도 서버에서 고친다. [배포 스크립트](../scripts/deploy-ec2.sh)는 `.env`에서 `BACKEND_IMAGE`만 바꾸고, 실패하면 이전 설정 파일로 되돌린다. API 도메인은 Terraform 변수로 정한다.
+- [ ] 서버의 배포 폴더에 `.env`와 `configs/firebaseKey.json`을 직접 준비하고 Nginx를 켜 둔다. 비밀 값은 서버에만 두며, 설정을 바꿀 때도 서버에서 고친다. `.env`와 `server.env`에서 `$`가 들어간 값은 작은따옴표로 감싼다. 감싸지 않으면 배포가 시작 전에 멈춘다. [배포 스크립트](../scripts/deploy-ec2.sh)는 `.env`에서 `BACKEND_IMAGE`만 바꾸고, 실패하면 이전 설정 파일로 되돌린다. API 도메인은 Terraform 변수로 정한다.
 - [ ] [Compose](../docker-compose.yml)와 [Nginx](../configs/nginx/default.conf)의 TLS 인증서, 읽기 전용 마운트, 루프백 포트, 기존 `service-url.inc`의 활성 대상을 확인한다. 기존 Nginx의 마운트가 바뀌었다면 별도로 반영한다. [전환 스크립트](../scripts/deploy.sh)는 기존 Nginx 설정을 다시 읽고 공용 Redis는 교체하지 않는다.
 
 ### EC2 한 대에 함께 두기
@@ -104,7 +104,7 @@ curl --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_c
 | 상황 | 조치 |
 | --- | --- |
 | 준비 상태가 503이거나 시간 초과 | 쓰기 중지를 유지하고 스키마, DB 연결, Redis 연결을 확인한다. 로컬 장애 시험에서 Redis는 약 2초, MySQL은 약 30초 뒤에 503을 반환했다. 스크립트는 5초 안에 200을 받지 못하면 해당 시도를 실패로 처리한다. |
-| Compose 전환 실패 | 준비 실패 시 기존 대상이 유지된다. 기존 Nginx의 검사·재로드가 실패하면 스크립트가 대상 파일을 복원한다. 실제 트래픽 대상과 기존 컨테이너 상태를 다시 확인한다. 최초 설치에는 이전 대상이 없다. |
+| Compose 전환 실패 | 준비 실패 시 기존 대상이 유지된다. 실행 중인 Nginx가 새 대상을 쓰지 않으면 스크립트가 대상 파일을 복원하고 새 컨테이너를 끈다. 실제 트래픽 대상과 기존 컨테이너 상태를 다시 확인한다. 최초 설치에는 이전 대상이 없다. |
 | VM 전환 실패 | 스크립트는 새 컨테이너를 제거하고 기존 컨테이너가 있으면 이름을 복원하고 시작한다. 성공 후에는 이전 컨테이너를 제거하므로 이후 복구에는 기록한 이미지와 설정이 필요하다. |
 | 승인·환불 결과 불명 또는 예약 잔액 존재 | 결제 쓰기를 멈추고 [미확정 주문 조회와 재처리 기준](BACKEND_REVIEW.md#결제-대사)을 따른다. 확인 없이 예약을 해제하지 않는다. |
 
