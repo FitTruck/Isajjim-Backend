@@ -28,9 +28,11 @@ flock -n 9 || fail "다른 배포가 진행 중입니다."
 [[ -f "$env_file" ]] || fail "$env_file 파일이 없습니다."
 nginx_status=$(docker inspect --format '{{.State.Status}}' nginx 2> /dev/null || true)
 [[ "$nginx_status" == running ]] || fail "Nginx가 실행 중이 아닙니다. 인증서를 발급하고 Nginx를 먼저 켜세요."
-# Compose 오류에는 .env 내용이 섞일 수 있어 출력하지 않는다.
-docker compose --file docker-compose.yml --project-directory "$DEPLOY_DIR" config --quiet > /dev/null 2>&1 ||
-    fail "Compose 설정을 읽을 수 없습니다. 서버에서 docker compose config --quiet로 확인하세요."
+# Compose 오류와 경고에는 .env 내용이 섞일 수 있어 출력하지 않는다. 경고만 있으면 성공으로 끝난다.
+if ! compose_log=$(docker compose --file docker-compose.yml --project-directory "$DEPLOY_DIR" config --quiet 2>&1) ||
+    [[ -n "$compose_log" ]]; then
+    fail "Compose 설정에 오류나 경고가 있습니다. 서버에서 docker compose config --quiet로 .env와 server.env를 확인하세요. \$가 들어간 값은 작은따옴표로 감싸야 합니다."
+fi
 
 # 이미지를 받을 때마다 서버의 IAM 역할로 ECR에 로그인하므로 비밀번호를 저장하지 않는다.
 if ! command -v docker-credential-ecr-login > /dev/null; then
@@ -74,6 +76,10 @@ finish() {
         echo "배포에 실패해 이전 설정 파일로 되돌렸습니다." >&2
     fi
     rm -rf "$backup" "$env_file.next"
+    # 컨테이너가 쓰지 않는 이전 백엔드 이미지만 지운다.
+    docker image prune --all --force \
+        --filter label=org.opencontainers.image.source=https://github.com/FitTruck/Isajjim-Backend > /dev/null ||
+        echo "이전 이미지를 지우지 못했습니다." >&2
     exit "$status"
 }
 for file in "${files[@]}"; do
@@ -92,9 +98,4 @@ chmod --reference="$env_file" "$env_file.next"
 
 bash "$DEPLOY_DIR/scripts/deploy.sh"
 mv "$env_file.next" "$env_file"
-
-# 컨테이너가 쓰지 않는 이전 백엔드 이미지만 지운다.
-docker image prune --all --force \
-    --filter label=org.opencontainers.image.source=https://github.com/FitTruck/Isajjim-Backend > /dev/null ||
-    echo "이전 이미지를 지우지 못했습니다." >&2
 echo "배포를 완료했습니다."
