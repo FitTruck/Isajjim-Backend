@@ -90,6 +90,9 @@ class PhotoDownloader {
                 }
                 file.write(chunk, 0, count);
             }
+            if (expected >= 0 && file.size() != expected) {
+                throw new TemporaryFailure("사진 다운로드 중 연결 끊김");
+            }
             return file.toByteArray();
         }
     }

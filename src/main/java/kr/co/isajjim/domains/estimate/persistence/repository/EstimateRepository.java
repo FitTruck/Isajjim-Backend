@@ -27,6 +27,8 @@ public interface EstimateRepository extends JpaRepository<Estimate, Long> {
     @Query("select e.aiStatus from Estimate e where e.id = :id and e.user.id = :userId")
     Optional<AIStatus> findStatusByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
 
+    boolean existsByIdAndAiStatus(Long id, AIStatus aiStatus);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from Estimate e where e.id = :id")
     Optional<Estimate> findByIdForUpdate(@Param("id") Long id);

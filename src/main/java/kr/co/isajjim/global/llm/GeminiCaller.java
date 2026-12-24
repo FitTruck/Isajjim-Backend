@@ -23,6 +23,8 @@ public class GeminiCaller {
     private static final Set<Integer> UNAVAILABLE_STATUSES = Set.of(404, 408, 429, 500, 502, 503, 504);
     // 다른 키라면 성공할 수 있는 상태 코드. 키가 막혔거나 크레딧이 없다.
     private static final Set<Integer> KEY_REJECTED_STATUSES = Set.of(401, 402, 403);
+    // 잘못됐거나 만료된 키는 잘못된 요청과 같은 400으로 거절되고, SDK는 사유를 오류 메시지 끝에만 붙여 준다.
+    private static final String INVALID_KEY_REASON = "API_KEY_INVALID";
 
     private final List<Client> clients;
 
@@ -59,7 +61,7 @@ public class GeminiCaller {
                     return request.send(clients.get(key), model, left.dividedBy(candidates.size() - i));
                 } catch (ApiException e) {
                     failure = e;
-                    if (KEY_REJECTED_STATUSES.contains(e.code())) {
+                    if (isKeyRejected(e)) {
                         break;
                     }
                     if (!UNAVAILABLE_STATUSES.contains(e.code())) {
@@ -74,6 +76,11 @@ public class GeminiCaller {
             }
         }
         throw failure;
+    }
+
+    private static boolean isKeyRejected(ApiException e) {
+        return KEY_REJECTED_STATUSES.contains(e.code())
+                || e.code() == 400 && e.message().contains(INVALID_KEY_REASON);
     }
 
     /** 제공자의 오류 본문에는 요청 내용이 섞일 수 있어 로그에 남기지 않는다. */

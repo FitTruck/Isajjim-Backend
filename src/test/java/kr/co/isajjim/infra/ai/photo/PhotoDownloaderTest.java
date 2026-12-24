@@ -24,6 +24,7 @@ class PhotoDownloaderTest {
     private HttpServer server;
     private int failures;
     private int failureStatus;
+    private int cuts;
     private boolean endless;
     private long length;
     private final byte[] photo = new byte[100_000];
@@ -39,6 +40,10 @@ class PhotoDownloaderTest {
                     return;
                 }
                 request.sendResponseHeaders(200, endless ? length : photo.length);
+                if (requests.get() <= cuts) {
+                    request.getResponseBody().write(photo, 0, photo.length / 2);
+                    return;
+                }
                 do {
                     request.getResponseBody().write(photo);
                 } while (endless);
@@ -57,6 +62,14 @@ class PhotoDownloaderTest {
     void retriesTemporaryFailures() {
         failures = 1;
         failureStatus = 503;
+        assertThat(download()).isEqualTo(photo);
+        assertThat(requests).hasValue(2);
+    }
+
+    @DisplayName("사진을 받다가 연결이 끊기면 잘린 사진을 쓰지 않고 다시 내려받는다.")
+    @Test
+    void retriesCutDownloads() {
+        cuts = 1;
         assertThat(download()).isEqualTo(photo);
         assertThat(requests).hasValue(2);
     }

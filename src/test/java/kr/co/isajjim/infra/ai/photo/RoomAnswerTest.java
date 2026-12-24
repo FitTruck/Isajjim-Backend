@@ -5,6 +5,7 @@ import kr.co.isajjim.global.llm.UnusableAnswerException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.io.ClassPathResource;
 import tools.jackson.databind.JsonNode;
@@ -44,6 +45,24 @@ class RoomAnswerTest {
     @ValueSource(strings = {"\"width_cm\":null", "\"width_cm\":900", "\"width_cm\":20"})
     void keepsItemsWithoutTrustworthySize(String width) {
         assertThat(parse(SOFA.replace("\"width_cm\":180.04", width))).singleElement()
+                .satisfies(item -> assertThat(item.measured()).isFalse());
+    }
+
+    @DisplayName("스탠드 조명이나 소형 냉장고처럼 흔한 크기는 버리지 않는다.")
+    @ParameterizedTest
+    @CsvSource({"lamp,35,35,160", "air_conditioner,30,30,180", "speaker_(stero_equipment),95,9,6",
+            "refrigerator,50,50,60", "piano,150,160,100", "mattress,200,100,5"})
+    void keepsOrdinarySizes(String label, int width, int depth, int height) {
+        assertThat(parse(sized(label, width, depth, height))).singleElement()
+                .extracting(Detection::size).isEqualTo(new Detection.Size(width * 10, depth * 10, height * 10));
+    }
+
+    @DisplayName("같은 품목이라도 있을 수 없는 크기는 버린다.")
+    @ParameterizedTest
+    @CsvSource({"lamp,35,35,250", "air_conditioner,15,15,180", "speaker_(stero_equipment),200,9,6",
+            "speaker_(stero_equipment),95,9,2", "refrigerator,50,50,30", "piano,250,250,100", "mattress,200,100,2"})
+    void dropsAbsurdSizes(String label, int width, int depth, int height) {
+        assertThat(parse(sized(label, width, depth, height))).singleElement()
                 .satisfies(item -> assertThat(item.measured()).isFalse());
     }
 
@@ -124,6 +143,12 @@ class RoomAnswerTest {
 
     private static String answer(String... items) {
         return "{\"objects\":[" + String.join(",", items) + "]}";
+    }
+
+    private static String sized(String label, int width, int depth, int height) {
+        return """
+                {"label":"%s","box_2d":[1,1,9,9],"confidence":0.8,"width_cm":%d,"depth_cm":%d,"height_cm":%d}"""
+                .formatted(label, width, depth, height);
     }
 
     private static String item(String label, String box) {

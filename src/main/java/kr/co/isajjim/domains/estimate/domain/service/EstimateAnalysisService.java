@@ -32,6 +32,10 @@ public class EstimateAnalysisService {
         return true;
     }
 
+    public boolean isProcessing(Long estimateId) {
+        return estimateRepository.existsByIdAndAiStatus(estimateId, AIStatus.PROCESSING);
+    }
+
     // 재시도와 동시 콜백을 직렬화한다. 이미 확정한 결과를 덮어쓰거나 다시 적재하지 않는다.
     @Transactional
     public void finish(Long estimateId, AIAnalysisResponse response) {

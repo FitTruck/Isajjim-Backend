@@ -52,7 +52,8 @@ public class AIService {
         // PROCESSING을 먼저 커밋하고 외부 요청 중에는 DB 커넥션을 점유하지 않는다.
         try {
             switch (mode) {
-                case GEMINI -> analysis.finish(estimateId, photoAnalyzer.getObject().analyze(images));
+                case GEMINI -> analysis.finish(estimateId,
+                        photoAnalyzer.getObject().analyze(images, () -> analysis.isProcessing(estimateId)));
                 case SERVER -> requestAnalysis(estimateId, images);
                 case MOCK -> analysis.finish(estimateId, mockResponse(images));
             }
