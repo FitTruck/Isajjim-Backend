@@ -1,5 +1,7 @@
 package kr.co.isajjim.domains.chat;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.api.client.http.LowLevelHttpRequest;
 import com.google.api.client.http.LowLevelHttpResponse;
 import com.google.api.client.testing.http.MockHttpTransport;
@@ -84,6 +86,15 @@ class FcmNotificationServiceTest {
             assertThat(requests.get()).isEqualTo(2);
             assertThat(bodies).allSatisfy(body -> assertThat(body)
                     .contains("\"title\":\"이삿찜 이사\"", "\"target\":\"CUSTOMER\"", "\"roomId\":\"3\"", "\"type\":\"CHAT_MESSAGE\""));
+            // expo-notifications는 Android에서 data.title을 제목으로, iOS에서 payload의 body를 data로 읽는다.
+            assertThat(bodies).allSatisfy(body -> {
+                JsonNode sent = new ObjectMapper().readTree(body).path("message");
+                assertThat(sent.path("data").path("title").asText()).isEqualTo("이삿찜 이사");
+                JsonNode payload = sent.path("apns").path("payload");
+                assertThat(payload.path("body").path("roomId").asText()).isEqualTo("3");
+                assertThat(payload.path("body").path("type").asText()).isEqualTo("CHAT_MESSAGE");
+                assertThat(payload.path("aps").path("sound").asText()).isEqualTo("default");
+            });
             verify(service).deleteInvalidTokens(1L, List.of("expired-device"));
         } finally {
             app.delete();
