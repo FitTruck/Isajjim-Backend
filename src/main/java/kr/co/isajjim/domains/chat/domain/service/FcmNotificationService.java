@@ -70,6 +70,13 @@ public class FcmNotificationService {
                 .addAllTokens(tokens)
                 .setNotification(Notification.builder().setTitle(title).setBody(body).build())
                 .putAllData(data)
+                // expo-notifications는 Android에서 누른 알림의 제목을 data.title에서 읽는다.
+                .putData("title", title)
+                // iOS에서는 payload의 body만 앱에 data로 넘긴다.
+                .setApnsConfig(ApnsConfig.builder()
+                        .setAps(Aps.builder().setSound("default").build())
+                        .putCustomData("body", data)
+                        .build())
                 .build();
         try {
             BatchResponse response = FirebaseMessaging.getInstance(firebaseApp).sendEachForMulticast(message);
