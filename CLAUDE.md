@@ -32,7 +32,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `kr.co.isajjim` 하위는 세 개의 최상위 패키지 그룹으로 구성된다:
 
-- **`domains/<도메인>`** — 비즈니스 애그리거트별 패키지(`chat`, `estimate`, `furniture`, `image`, `refreshtoken`, `user`). 각 도메인은 동일한 내부 레이어 구조를 따른다:
+- **`domains/<도메인>`** — 비즈니스 애그리거트별 패키지(`chat`, `credit`, `estimate`, `furniture`, `image`, `notification`, `payment`, `quote`, `refreshtoken`, `user`). 각 도메인은 동일한 내부 레이어 구조를 따른다:
   - `presentation/controller` — REST/WebSocket 컨트롤러. 얇게 유지하며 usecase로 바로 위임한다.
   - `presentation/api` — 컨트롤러가 `implements`하는 Swagger 문서화용 **인터페이스**. `@Operation`/`@ApiResponseExplanations` 등의 어노테이션은 모두 여기에 두고 컨트롤러에는 두지 않는다(컨트롤러 가독성 유지 목적). 엔드포인트를 추가/변경할 때는 `*Api` 인터페이스와 `*Controller` 구현체를 둘 다 수정해야 한다.
   - `application/usecase` — 사용자에게 노출되는 하나의 행위를 orchestrate. `domain/service`를 호출하고 `application/mapper`를 통해 엔티티를 응답 DTO로 변환한다. usecase가 다른 usecase를 호출하는 것은 지양한다.

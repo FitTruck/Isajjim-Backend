@@ -89,6 +89,9 @@ public enum ResponseCode {
     CANCEL_PERIOD_ENDED(HttpStatus.CONFLICT, "QUOTE-015", "이사 당일부터는 업체에 취소를 요청해주세요."),
     UNFINISHED_MOVING(HttpStatus.CONFLICT, "QUOTE-016", "이사 날짜가 된 예약을 먼저 완료하거나 취소해주세요."),
 
+    // 알림
+    NOT_FOUND_NOTIFICATION(HttpStatus.NOT_FOUND, "NOTIFICATION-001", "알림을 찾을 수 없습니다."),
+
     // 이사 비용 결제와 정산
     PAYMENT_NOT_AVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT-001", "아직 앱에서 결제할 수 없습니다."),
     NOT_FOUND_PAYMENT(HttpStatus.NOT_FOUND, "PAYMENT-002", "결제를 찾을 수 없습니다."),

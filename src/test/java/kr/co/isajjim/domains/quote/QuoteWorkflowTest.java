@@ -26,6 +26,7 @@ import kr.co.isajjim.domains.estimate.persistence.entity.ItemType;
 import kr.co.isajjim.domains.estimate.persistence.entity.LocationDetail;
 import kr.co.isajjim.domains.estimate.persistence.repository.EstimateRepository;
 import kr.co.isajjim.domains.furniture.domain.service.FurnitureService;
+import kr.co.isajjim.domains.notification.domain.service.NotificationService;
 import kr.co.isajjim.domains.quote.application.request.PartnerQuoteSendRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeAnswerRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeRequest;
@@ -111,7 +112,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Import({CustomerQuoteUseCase.class, PartnerQuoteUseCase.class, QuoteService.class, QuoteNotifier.class, QuoteClosingService.class,
         MovingPaymentService.class, SettlementService.class, FeePolicy.class, PartnerMatchingService.class,
         EstimateUseCase.class, EstimateService.class, PartnerProfileService.class, UserService.class,
-        AdminPartnerUseCase.class, UserWithdrawalUseCase.class, DeviceTokenService.class,
+        AdminPartnerUseCase.class, UserWithdrawalUseCase.class, NotificationService.class, DeviceTokenService.class,
         ChatUseCase.class, ChatReportUseCase.class, ChatReportService.class, ChatService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class QuoteWorkflowTest {

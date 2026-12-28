@@ -11,6 +11,7 @@ import kr.co.isajjim.domains.chat.persistence.entity.DeviceToken;
 import kr.co.isajjim.domains.chat.persistence.repository.DeviceTokenRepository;
 import kr.co.isajjim.domains.credit.persistence.entity.CreditChargeOrder;
 import kr.co.isajjim.domains.credit.persistence.repository.CreditChargeOrderRepository;
+import kr.co.isajjim.domains.notification.domain.service.NotificationService;
 import kr.co.isajjim.domains.refreshtoken.domain.service.RefreshTokenService;
 import kr.co.isajjim.domains.payment.domain.service.FeePolicy;
 import kr.co.isajjim.domains.payment.domain.service.MovingPaymentService;
@@ -63,7 +64,7 @@ import static org.mockito.Mockito.*;
 @ActiveProfiles("test")
 @Import({ChatUseCase.class, ChatService.class, UserService.class, PartnerProfileService.class,
         PartnerApplicationUseCase.class, AdminPartnerUseCase.class, QuoteService.class, QuoteClosingService.class,
-        MovingPaymentService.class, SettlementService.class, FeePolicy.class, DeviceTokenService.class, UserWithdrawalUseCase.class})
+        MovingPaymentService.class, SettlementService.class, FeePolicy.class, DeviceTokenService.class, UserWithdrawalUseCase.class, NotificationService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class AccountIntegrationTest {
 

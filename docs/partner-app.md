@@ -91,6 +91,7 @@
 
 - 웹 방식 로그인이 끝나면 돌아갈 주소로 `isajjim-partner://oauth2/callback`을 쓴다. 앱의 scheme도 `isajjim-partner`로 정한다.
 - 푸시는 기존 기기 토큰 API로 등록한다. 고객 앱과 같은 Firebase 프로젝트에 업체 앱을 추가해야 한다.
+- 지난 알림은 `GET /api/v1/notifications?target=PARTNER`로 조회한다. 채팅 메시지를 뺀 최근 90일 알림이 최신순으로 나온다. 안 읽은 개수는 `GET /api/v1/notifications/unread-count?target=PARTNER`, 읽음 처리는 `PUT /api/v1/notifications/{id}/read`를 쓴다. 고객 앱은 `target`을 생략한다.
 - 견적 알림의 `data`에는 `type`, `target`, `quoteRequestId`가, 채팅 알림에는 `type`(`CHAT_MESSAGE`), `target`, `roomId`가 있다. 두 앱을 함께 쓰는 사람은 양쪽에서 알림을 받으므로, `target`이 `PARTNER`인 알림을 눌렀을 때만 업체 화면을 연다.
 
 ## 결제와 정산
