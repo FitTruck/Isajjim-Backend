@@ -23,6 +23,7 @@ import kr.co.isajjim.domains.quote.domain.constant.CanceledBy;
 import kr.co.isajjim.domains.quote.domain.constant.PartnerQuoteStatus;
 import kr.co.isajjim.domains.quote.domain.constant.QuoteRequestStatus;
 import kr.co.isajjim.domains.quote.domain.service.QuoteClosingService;
+import kr.co.isajjim.domains.quote.domain.service.QuoteNotifier;
 import kr.co.isajjim.domains.quote.domain.service.QuoteService;
 import kr.co.isajjim.domains.quote.persistence.entity.PartnerQuote;
 import kr.co.isajjim.domains.quote.persistence.entity.QuoteRequest;
@@ -78,7 +79,7 @@ import static org.mockito.Mockito.when;
 @ActiveProfiles("test")
 @TestPropertySource(properties = "payment.fee-rate-percent=10.5")
 @Import({AdminQuoteUseCase.class, MovingPaymentUseCase.class, SettlementUseCase.class, PaymentScheduler.class, PaymentProcessor.class,
-        MovingPaymentService.class, SettlementService.class, FeePolicy.class, QuoteService.class,
+        MovingPaymentService.class, SettlementService.class, FeePolicy.class, QuoteService.class, QuoteNotifier.class,
         QuoteClosingService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class MovingPaymentTest {

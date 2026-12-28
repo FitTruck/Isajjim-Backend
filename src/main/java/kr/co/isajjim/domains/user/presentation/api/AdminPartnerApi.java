@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import kr.co.isajjim.domains.user.application.request.MovingScalesRequest;
 import kr.co.isajjim.domains.user.application.request.PartnerApprovalRequest;
 import kr.co.isajjim.domains.user.application.response.PartnerProfileResponse;
 import kr.co.isajjim.domains.user.domain.constant.ApprovalStatus;
@@ -65,6 +66,26 @@ public interface AdminPartnerApi {
     ResponseEntity<ApiResponse<PartnerProfileResponse>> decidePartnerApplication(
             @PathVariable Long partnerProfileId,
             @RequestBody @Valid PartnerApprovalRequest request
+    );
+
+    @Operation(
+            summary = "파트너 이사 규모 수정",
+            description = "업체의 이사 규모를 바꿉니다. 보낸 값으로 전체를 교체하며 승인 상태는 그대로입니다. 가정 이사(FAMILY)를 추가할 때는 허가를 먼저 확인합니다."
+    )
+    @ApiResponseExplanations(
+            success = @ApiSuccessResponseExplanation(
+                    responseClass = PartnerProfileResponse.class,
+                    description = "수정 성공"
+            ),
+            errors = {
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.INVALID_METHOD_ARGUMENT),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.FORBIDDEN),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.NOT_FOUND_PARTNER_PROFILE)
+            }
+    )
+    ResponseEntity<ApiResponse<PartnerProfileResponse>> updateMovingScales(
+            @PathVariable Long partnerProfileId,
+            @RequestBody @Valid MovingScalesRequest request
     );
 
     @Operation(

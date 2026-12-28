@@ -1,6 +1,7 @@
 package kr.co.isajjim.domains.user.application.usecase;
 
 import kr.co.isajjim.domains.chat.domain.service.DeviceTokenService;
+import kr.co.isajjim.domains.notification.domain.service.NotificationService;
 import kr.co.isajjim.domains.refreshtoken.domain.service.RefreshTokenService;
 import kr.co.isajjim.domains.quote.domain.service.QuoteClosingService;
 import kr.co.isajjim.domains.user.domain.service.PartnerProfileService;
@@ -30,6 +31,7 @@ public class UserWithdrawalUseCase {
     private final RestTemplate restTemplate;
     private final RefreshTokenService refreshTokenService;
     private final DeviceTokenService deviceTokenService;
+    private final NotificationService notificationService;
     private final PartnerProfileService partnerProfileService;
     private final QuoteClosingService quoteClosingService;
 
@@ -44,6 +46,7 @@ public class UserWithdrawalUseCase {
             partnerProfileService.deleteByUserId(userId);
             quoteClosingService.closeForWithdrawal(userId);
             deviceTokenService.unregisterAll(userId);
+            notificationService.removeAll(userId);
             userService.deleteUser(user);
             // FK 제약 검사 후 세션을 폐기한다. Redis가 실패하면 삭제도 롤백한다.
             refreshTokenService.deleteAllRefreshToken(userId);

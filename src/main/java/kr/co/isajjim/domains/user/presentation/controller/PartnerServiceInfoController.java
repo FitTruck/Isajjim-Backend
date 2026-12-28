@@ -1,6 +1,7 @@
 package kr.co.isajjim.domains.user.presentation.controller;
 
 import jakarta.validation.Valid;
+import kr.co.isajjim.domains.user.application.request.MovingScalesRequest;
 import kr.co.isajjim.domains.user.application.request.PartnerServiceInfoRequest;
 import kr.co.isajjim.domains.user.application.response.PartnerProfileResponse;
 import kr.co.isajjim.domains.user.application.usecase.PartnerServiceInfoUseCase;
@@ -30,6 +31,16 @@ public class PartnerServiceInfoController implements PartnerServiceInfoApi {
             @AuthenticationPrincipal CustomUserDetails user
     ) {
         PartnerProfileResponse response = partnerServiceInfoUseCase.update(user.getUserId(), request);
+        return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK, response));
+    }
+
+    @Override
+    @PutMapping("/moving-scales")
+    public ResponseEntity<ApiResponse<PartnerProfileResponse>> updateMovingScales(
+            @RequestBody @Valid MovingScalesRequest request,
+            @AuthenticationPrincipal CustomUserDetails user
+    ) {
+        PartnerProfileResponse response = partnerServiceInfoUseCase.updateMovingScales(user.getUserId(), request);
         return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK, response));
     }
 }

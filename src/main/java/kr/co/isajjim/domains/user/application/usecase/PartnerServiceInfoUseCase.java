@@ -1,6 +1,7 @@
 package kr.co.isajjim.domains.user.application.usecase;
 
 import kr.co.isajjim.domains.user.application.mapper.PartnerProfileMapper;
+import kr.co.isajjim.domains.user.application.request.MovingScalesRequest;
 import kr.co.isajjim.domains.user.application.request.PartnerServiceInfoRequest;
 import kr.co.isajjim.domains.user.application.response.PartnerProfileResponse;
 import kr.co.isajjim.domains.user.domain.service.PartnerProfileService;
@@ -19,6 +20,13 @@ public class PartnerServiceInfoUseCase {
     public PartnerProfileResponse update(Long userId, PartnerServiceInfoRequest request) {
         PartnerProfile partnerProfile = partnerProfileService.getApprovedByUserIdForUpdate(userId);
         partnerProfileService.updateServiceInfo(partnerProfile, request);
+        return PartnerProfileMapper.fromPartnerProfile(partnerProfile);
+    }
+
+    @Transactional
+    public PartnerProfileResponse updateMovingScales(Long userId, MovingScalesRequest request) {
+        PartnerProfile partnerProfile = partnerProfileService.getApprovedByUserIdForUpdate(userId);
+        partnerProfileService.updateMovingScalesByPartner(partnerProfile, request.movingScales());
         return PartnerProfileMapper.fromPartnerProfile(partnerProfile);
     }
 }

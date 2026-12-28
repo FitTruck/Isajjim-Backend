@@ -1,6 +1,7 @@
 package kr.co.isajjim.domains.user.presentation.controller;
 
 import jakarta.validation.Valid;
+import kr.co.isajjim.domains.user.application.request.MovingScalesRequest;
 import kr.co.isajjim.domains.user.application.request.PartnerApprovalRequest;
 import kr.co.isajjim.domains.user.application.response.PartnerProfileResponse;
 import kr.co.isajjim.domains.user.application.usecase.AdminPartnerUseCase;
@@ -41,6 +42,16 @@ public class AdminPartnerController implements AdminPartnerApi {
             @RequestBody @Valid PartnerApprovalRequest request
     ) {
         PartnerProfileResponse response = adminPartnerUseCase.decide(partnerProfileId, request);
+        return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK, response));
+    }
+
+    @Override
+    @PutMapping("/{partnerProfileId}/moving-scales")
+    public ResponseEntity<ApiResponse<PartnerProfileResponse>> updateMovingScales(
+            @PathVariable Long partnerProfileId,
+            @RequestBody @Valid MovingScalesRequest request
+    ) {
+        PartnerProfileResponse response = adminPartnerUseCase.updateMovingScales(partnerProfileId, request);
         return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK, response));
     }
 

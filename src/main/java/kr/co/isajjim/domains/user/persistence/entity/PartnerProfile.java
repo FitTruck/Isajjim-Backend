@@ -58,7 +58,7 @@ public class PartnerProfile extends BaseEntity {
     // 사업자등록증 사진 (S3 URL)
     private String businessRegistrationImageUrl;
 
-    // 진행 가능한 이사 규모. 가정 이사는 허가가 필요해 승인 후에는 파트너가 직접 바꿀 수 없다.
+    // 진행 가능한 이사 규모. 가정 이사는 허가가 필요해 승인 후에는 관리자만 추가할 수 있다.
     @Builder.Default
     @BatchSize(size = 64)
     @ElementCollection

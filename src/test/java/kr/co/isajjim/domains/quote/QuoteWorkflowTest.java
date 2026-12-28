@@ -26,6 +26,7 @@ import kr.co.isajjim.domains.estimate.persistence.entity.ItemType;
 import kr.co.isajjim.domains.estimate.persistence.entity.LocationDetail;
 import kr.co.isajjim.domains.estimate.persistence.repository.EstimateRepository;
 import kr.co.isajjim.domains.furniture.domain.service.FurnitureService;
+import kr.co.isajjim.domains.notification.domain.service.NotificationService;
 import kr.co.isajjim.domains.quote.application.request.PartnerQuoteSendRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeAnswerRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeRequest;
@@ -44,6 +45,7 @@ import kr.co.isajjim.domains.payment.domain.service.FeePolicy;
 import kr.co.isajjim.domains.payment.domain.service.MovingPaymentService;
 import kr.co.isajjim.domains.payment.domain.service.SettlementService;
 import kr.co.isajjim.domains.quote.domain.service.QuoteClosingService;
+import kr.co.isajjim.domains.quote.domain.service.QuoteNotifier;
 import kr.co.isajjim.domains.quote.domain.service.QuoteService;
 import kr.co.isajjim.domains.quote.persistence.repository.PartnerQuoteRepository;
 import kr.co.isajjim.domains.quote.persistence.repository.QuoteRequestRepository;
@@ -107,10 +109,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest(showSql = false)
 @ActiveProfiles("test")
 @RecordApplicationEvents
-@Import({CustomerQuoteUseCase.class, PartnerQuoteUseCase.class, QuoteService.class, QuoteClosingService.class,
+@Import({CustomerQuoteUseCase.class, PartnerQuoteUseCase.class, QuoteService.class, QuoteNotifier.class, QuoteClosingService.class,
         MovingPaymentService.class, SettlementService.class, FeePolicy.class, PartnerMatchingService.class,
         EstimateUseCase.class, EstimateService.class, PartnerProfileService.class, UserService.class,
-        AdminPartnerUseCase.class, UserWithdrawalUseCase.class, DeviceTokenService.class,
+        AdminPartnerUseCase.class, UserWithdrawalUseCase.class, NotificationService.class, DeviceTokenService.class,
         ChatUseCase.class, ChatReportUseCase.class, ChatReportService.class, ChatService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class QuoteWorkflowTest {

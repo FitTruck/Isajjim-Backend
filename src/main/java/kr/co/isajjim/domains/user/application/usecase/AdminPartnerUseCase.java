@@ -2,6 +2,7 @@ package kr.co.isajjim.domains.user.application.usecase;
 
 import kr.co.isajjim.domains.quote.domain.service.QuoteClosingService;
 import kr.co.isajjim.domains.user.application.mapper.PartnerProfileMapper;
+import kr.co.isajjim.domains.user.application.request.MovingScalesRequest;
 import kr.co.isajjim.domains.user.application.request.PartnerApprovalRequest;
 import kr.co.isajjim.domains.user.application.response.PartnerProfileResponse;
 import kr.co.isajjim.domains.user.domain.constant.ApprovalStatus;
@@ -59,6 +60,13 @@ public class AdminPartnerUseCase {
                 request.rejectionReason()
         ));
 
+        return PartnerProfileMapper.fromPartnerProfile(partnerProfile);
+    }
+
+    @Transactional
+    public PartnerProfileResponse updateMovingScales(Long partnerProfileId, MovingScalesRequest request) {
+        PartnerProfile partnerProfile = partnerProfileService.getForDecision(partnerProfileId);
+        partnerProfileService.updateMovingScales(partnerProfile, request.movingScales());
         return PartnerProfileMapper.fromPartnerProfile(partnerProfile);
     }
 

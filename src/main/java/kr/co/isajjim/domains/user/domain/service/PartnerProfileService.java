@@ -3,11 +3,13 @@ package kr.co.isajjim.domains.user.domain.service;
 import kr.co.isajjim.domains.user.application.request.PartnerApplicationRequest;
 import kr.co.isajjim.domains.user.application.request.PartnerServiceInfoRequest;
 import kr.co.isajjim.domains.user.domain.constant.ApprovalStatus;
+import kr.co.isajjim.domains.user.domain.constant.MovingScale;
 import kr.co.isajjim.domains.user.persistence.entity.PartnerProfile;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.domains.user.persistence.repository.PartnerProfileRepository;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
+import kr.co.isajjim.global.utils.SearchKeyword;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -89,11 +91,7 @@ public class PartnerProfileService {
     }
 
     public Page<PartnerProfile> getList(ApprovalStatus approvalStatus, String keyword, Pageable pageable) {
-        return partnerProfileRepository.search(approvalStatus, normalizeKeyword(keyword), pageable);
-    }
-
-    private String normalizeKeyword(String keyword) {
-        return (keyword == null || keyword.isBlank()) ? null : keyword.trim();
+        return partnerProfileRepository.search(approvalStatus, SearchKeyword.normalize(keyword), pageable);
     }
 
     @Transactional
@@ -136,6 +134,21 @@ public class PartnerProfileService {
                 request.availableDays(),
                 request.closedDates() == null ? Set.of() : request.closedDates()
         );
+    }
+
+    @Transactional
+    public void updateMovingScales(PartnerProfile partnerProfile, Set<MovingScale> movingScales) {
+        partnerProfile.updateMovingScales(movingScales);
+    }
+
+    // 가정 이사는 허가가 필요하므로 이미 확인받은 업체만 유지할 수 있다.
+    @Transactional
+    public void updateMovingScalesByPartner(PartnerProfile partnerProfile, Set<MovingScale> movingScales) {
+        if (movingScales.contains(MovingScale.FAMILY)
+                && !partnerProfile.getMovingScales().contains(MovingScale.FAMILY)) {
+            throw new BaseException(ResponseCode.FAMILY_MOVING_REQUIRES_REVIEW);
+        }
+        updateMovingScales(partnerProfile, movingScales);
     }
 
     // 이 항목들을 보내지 않는 기존 앱에서 신청을 수정해도 저장된 값을 지우지 않는다.

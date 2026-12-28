@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 이삿찜(Isajjim) 백엔드 — 사진 한 장으로 이사 견적을 산출하는 AI 이사 견적 서비스. 사용자가 집 사진을 업로드하면 Gemini가 가구를 찾아 트럭 개수 등 견적(3D 시뮬레이션 포함)을 산출한다. 이 Spring Boot 백엔드는 인증, 견적서 생명주기, 사용자-이사업체 채팅, 사진 분석(Gemini 직접 호출 또는 외부 AI 서버 연동)을 담당한다.
 
-스택: Spring Boot 3.5 (Java 17), Spring Data JPA, Spring Security + OAuth2(카카오/구글/네이버), JWT, Spring WebSocket(STOMP), Redisson, MySQL(로컬 런타임은 H2), Firebase Admin(Storage), AWS S3, Google Gemini, springdoc-openapi.
+스택: Spring Boot 4.1 (Java 17), Spring Data JPA, Spring Security + OAuth2(카카오/구글/네이버), JWT, Spring WebSocket(STOMP), Redis(Spring Data Redis), MySQL(테스트는 H2), Firebase Admin(푸시 알림), AWS S3, Google Gemini, springdoc-openapi.
 
 ## 빌드 & 실행
 
@@ -32,7 +32,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `kr.co.isajjim` 하위는 세 개의 최상위 패키지 그룹으로 구성된다:
 
-- **`domains/<도메인>`** — 비즈니스 애그리거트별 패키지(`chat`, `estimate`, `furniture`, `image`, `refreshtoken`, `user`). 각 도메인은 동일한 내부 레이어 구조를 따른다:
+- **`domains/<도메인>`** — 비즈니스 애그리거트별 패키지(`chat`, `credit`, `estimate`, `furniture`, `image`, `notification`, `payment`, `quote`, `refreshtoken`, `user`). 각 도메인은 동일한 내부 레이어 구조를 따른다:
   - `presentation/controller` — REST/WebSocket 컨트롤러. 얇게 유지하며 usecase로 바로 위임한다.
   - `presentation/api` — 컨트롤러가 `implements`하는 Swagger 문서화용 **인터페이스**. `@Operation`/`@ApiResponseExplanations` 등의 어노테이션은 모두 여기에 두고 컨트롤러에는 두지 않는다(컨트롤러 가독성 유지 목적). 엔드포인트를 추가/변경할 때는 `*Api` 인터페이스와 `*Controller` 구현체를 둘 다 수정해야 한다.
   - `application/usecase` — 사용자에게 노출되는 하나의 행위를 orchestrate. `domain/service`를 호출하고 `application/mapper`를 통해 엔티티를 응답 DTO로 변환한다. usecase가 다른 usecase를 호출하는 것은 지양한다.

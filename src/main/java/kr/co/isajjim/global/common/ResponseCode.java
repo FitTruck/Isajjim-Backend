@@ -68,6 +68,7 @@ public enum ResponseCode {
     DUPLICATE_PARTNER_APPLICATION(HttpStatus.BAD_REQUEST, "PARTNER-002", "이미 파트너 신청 내역이 존재합니다."),
     INVALID_APPROVAL_STATUS(HttpStatus.BAD_REQUEST, "PARTNER-003", "승인 처리 값은 APPROVED 또는 REJECTED만 가능합니다."),
     REQUIRED_REJECTION_REASON(HttpStatus.BAD_REQUEST, "PARTNER-004", "거부 처리 시 반려 사유는 필수입니다."),
+    FAMILY_MOVING_REQUIRES_REVIEW(HttpStatus.FORBIDDEN, "PARTNER-005", "가정 이사는 허가 확인이 필요합니다. 관리자에게 문의해주세요."),
 
 
     /*    Quote    */
@@ -87,6 +88,9 @@ public enum ResponseCode {
     PARTNER_FULLY_BOOKED(HttpStatus.CONFLICT, "QUOTE-014", "업체의 트럭이 그날 이미 예약되었습니다. 다른 업체를 선택해주세요."),
     CANCEL_PERIOD_ENDED(HttpStatus.CONFLICT, "QUOTE-015", "이사 당일부터는 업체에 취소를 요청해주세요."),
     UNFINISHED_MOVING(HttpStatus.CONFLICT, "QUOTE-016", "이사 날짜가 된 예약을 먼저 완료하거나 취소해주세요."),
+
+    // 알림
+    NOT_FOUND_NOTIFICATION(HttpStatus.NOT_FOUND, "NOTIFICATION-001", "알림을 찾을 수 없습니다."),
 
     // 이사 비용 결제와 정산
     PAYMENT_NOT_AVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT-001", "아직 앱에서 결제할 수 없습니다."),

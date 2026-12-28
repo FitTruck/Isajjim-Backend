@@ -32,6 +32,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -112,6 +113,28 @@ class IsajjimApplicationTests {
             var user = users.findBySocialProviderAndSocialId(SocialProvider.GOOGLE, id).orElseThrow();
             assertThat(user.getSocialRefreshToken()).isEqualTo(code.equals("first") ? null : "social-refresh");
         }
+    }
+
+    @DisplayName("이사 규모 수정은 업체와 관리자 API의 권한을 나누고, 빈 값은 400으로 거절한다.")
+    @Test
+    void movingScalesRequireRoleAndValidBody() throws Exception {
+        String partnerUrl = "/api/v1/partner/service-info/moving-scales";
+        String adminUrl = "/api/v1/admin/partner-applications/-1/moving-scales";
+        var user = user(CustomUserDetails.from(-1L, Role.USER, UserStatus.ACTIVE, null));
+        var partner = user(CustomUserDetails.from(-1L, Role.PARTNER, UserStatus.ACTIVE, null));
+        var admin = user(CustomUserDetails.from(-1L, Role.ADMIN, UserStatus.ACTIVE, null));
+        String body = "{\"movingScales\":[\"SMALL\"]}";
+
+        mvc.perform(put(partnerUrl).with(user).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(adminUrl).with(partner).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        for (var request : List.of(put(partnerUrl).with(partner), put(adminUrl).with(admin))) {
+            mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PARTNER-001"));
+        }
+        mvc.perform(put(partnerUrl).with(partner).contentType(MediaType.APPLICATION_JSON).content("{\"movingScales\":[]}"))
+                .andExpect(status().isBadRequest());
     }
 
     @DisplayName("영업 정보 수정은 파트너 권한이 있어야 하고, 잘못된 값은 400으로 거절한다.")

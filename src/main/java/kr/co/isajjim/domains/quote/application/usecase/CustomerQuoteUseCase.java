@@ -11,8 +11,8 @@ import kr.co.isajjim.domains.quote.application.request.QuoteSelectRequest;
 import kr.co.isajjim.domains.quote.application.response.QuoteRequestResponse;
 import kr.co.isajjim.domains.quote.domain.constant.CanceledBy;
 import kr.co.isajjim.domains.quote.domain.constant.QuoteNotificationType;
-import kr.co.isajjim.domains.quote.domain.event.QuoteNotificationEvent;
 import kr.co.isajjim.domains.quote.domain.service.PartnerMatchingService;
+import kr.co.isajjim.domains.quote.domain.service.QuoteNotifier;
 import kr.co.isajjim.domains.quote.domain.service.QuoteService;
 import kr.co.isajjim.domains.quote.persistence.entity.PartnerQuote;
 import kr.co.isajjim.domains.quote.persistence.entity.QuoteRequest;
@@ -22,7 +22,6 @@ import kr.co.isajjim.global.annotation.UseCase;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Isolation;
@@ -44,7 +43,7 @@ public class CustomerQuoteUseCase {
     private final EstimateService estimateService;
     private final MovingPaymentService movingPaymentService;
     private final PartnerProfileService partnerProfileService;
-    private final ApplicationEventPublisher eventPublisher;
+    private final QuoteNotifier quoteNotifier;
 
     @Transactional
     public QuoteRequestResponse create(Long estimateId, Long customerId) {
@@ -57,7 +56,7 @@ public class CustomerQuoteUseCase {
             throw new BaseException(ResponseCode.NO_MATCHING_PARTNER);
         }
         List<PartnerQuote> quotes = quoteService.createRequest(request, partnerIds);
-        notify(partnerIds, QuoteNotificationType.REQUEST_RECEIVED, request,
+        quoteNotifier.notify(partnerIds, QuoteNotificationType.REQUEST_RECEIVED, request,
                 request.getMovingDate() + " " + request.getStartArea() + " → " + request.getEndArea());
         return toResponse(request, quotes);
     }
@@ -93,9 +92,9 @@ public class CustomerQuoteUseCase {
         quoteService.validateCapacity(request, partner);
         List<Long> notSelected = quoteService.selectQuote(request, quotes, selected, body.price());
 
-        notify(List.of(selected.getPartnerId()), QuoteNotificationType.QUOTE_SELECTED, request,
+        quoteNotifier.notify(selected.getPartnerId(), QuoteNotificationType.QUOTE_SELECTED, request,
                 request.getMovingDate() + " 이사가 예약되었습니다.");
-        notify(notSelected, QuoteNotificationType.QUOTE_NOT_SELECTED, request, "고객이 다른 업체를 선택했습니다.");
+        quoteNotifier.notify(notSelected, QuoteNotificationType.QUOTE_NOT_SELECTED, request, "고객이 다른 업체를 선택했습니다.");
         return toResponse(request, quotes);
     }
 
@@ -103,7 +102,7 @@ public class CustomerQuoteUseCase {
     public QuoteRequestResponse answerPriceChange(Long quoteRequestId, Long customerId, PriceChangeAnswerRequest body) {
         QuoteRequest request = quoteService.getForCustomerUpdate(quoteRequestId, customerId);
         PartnerQuote reserved = quoteService.answerPriceChange(request, body.accepted(), body.price());
-        notify(List.of(reserved.getPartnerId()), QuoteNotificationType.PRICE_CHANGE_ANSWERED, request,
+        quoteNotifier.notify(reserved.getPartnerId(), QuoteNotificationType.PRICE_CHANGE_ANSWERED, request,
                 body.accepted() ? "고객이 금액 변경에 동의했습니다." : "고객이 금액 변경을 거절했습니다.");
         return toResponse(request, quoteService.getQuotes(quoteRequestId));
     }
@@ -113,7 +112,7 @@ public class CustomerQuoteUseCase {
         QuoteRequest request = quoteService.getForCustomerUpdate(quoteRequestId, customerId);
         List<PartnerQuote> quotes = quoteService.getQuotes(quoteRequestId);
         List<Long> partnerIds = quoteService.cancelRequest(request, quotes, CanceledBy.CUSTOMER, body.reason());
-        notify(partnerIds, QuoteNotificationType.CANCELED_BY_CUSTOMER, request, "고객이 이사를 취소했습니다.");
+        quoteNotifier.notify(partnerIds, QuoteNotificationType.CANCELED_BY_CUSTOMER, request, "고객이 이사를 취소했습니다.");
         return toResponse(request, quotes);
     }
 
@@ -122,15 +121,9 @@ public class CustomerQuoteUseCase {
         QuoteRequest request = quoteService.getForCustomerUpdate(quoteRequestId, customerId);
         List<PartnerQuote> quotes = quoteService.getQuotes(quoteRequestId);
         PartnerQuote completed = quoteService.completeMoving(request, quotes);
-        notify(List.of(completed.getPartnerId()), QuoteNotificationType.MOVING_COMPLETED, request,
+        quoteNotifier.notify(completed.getPartnerId(), QuoteNotificationType.MOVING_COMPLETED, request,
                 "고객이 이사 완료를 확인했습니다.");
         return toResponse(request, quotes);
-    }
-
-    private void notify(List<Long> recipientIds, QuoteNotificationType type, QuoteRequest request, String body) {
-        if (!recipientIds.isEmpty()) {
-            eventPublisher.publishEvent(new QuoteNotificationEvent(recipientIds, type, request.getId(), body));
-        }
     }
 
     private QuoteRequestResponse toResponse(QuoteRequest request, List<PartnerQuote> quotes) {

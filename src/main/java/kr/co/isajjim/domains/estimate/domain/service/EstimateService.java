@@ -21,6 +21,7 @@ import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
 import kr.co.isajjim.global.llm.LlmProvider;
+import kr.co.isajjim.global.utils.SearchKeyword;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -84,11 +85,7 @@ public class EstimateService {
     }
 
     public Page<AdminEstimateResponse> getList(AIStatus status, String keyword, Pageable pageable) {
-        return estimateRepository.search(status, normalizeKeyword(keyword), pageable);
-    }
-
-    private String normalizeKeyword(String keyword) {
-        return (keyword == null || keyword.isBlank()) ? null : keyword.trim();
+        return estimateRepository.search(status, SearchKeyword.normalize(keyword), pageable);
     }
 
     public Estimate createEstimate(EstimateRequest request, UserEntity user) {

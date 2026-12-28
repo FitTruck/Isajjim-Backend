@@ -14,24 +14,15 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PartnerApprovalEventListener {
 
-    private static final String TITLE = "파트너 신청 결과 안내";
-    private static final String APPROVED_BODY = "파트너 신청이 승인되었습니다.";
-
     private final FcmNotificationService fcmNotificationService;
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handlePartnerApprovalDecided(PartnerApprovalDecidedEvent event) {
-        String body = switch (event.approvalStatus()) {
-            case APPROVED -> APPROVED_BODY;
-            case REJECTED -> "파트너 신청이 반려되었습니다. 사유: " + event.rejectionReason();
-            case PENDING -> throw new IllegalStateException("PENDING 상태는 알림 대상이 아닙니다.");
-        };
-
         fcmNotificationService.sendNotification(
                 event.userId(),
-                TITLE,
-                body,
+                PartnerApprovalDecidedEvent.TITLE,
+                event.body(),
                 Map.of("approvalStatus", event.approvalStatus().name())
         );
     }
