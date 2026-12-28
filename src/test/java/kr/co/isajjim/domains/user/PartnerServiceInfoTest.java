@@ -9,6 +9,7 @@ import kr.co.isajjim.domains.payment.domain.service.SettlementService;
 import kr.co.isajjim.domains.quote.domain.service.QuoteClosingService;
 import kr.co.isajjim.domains.quote.domain.service.QuoteService;
 import kr.co.isajjim.domains.user.application.request.PartnerApplicationRequest;
+import kr.co.isajjim.domains.user.application.request.MovingScalesRequest;
 import kr.co.isajjim.domains.user.application.request.PartnerApprovalRequest;
 import kr.co.isajjim.domains.user.application.request.PartnerServiceInfoRequest;
 import kr.co.isajjim.domains.user.application.response.PartnerProfileResponse;
@@ -122,6 +123,46 @@ class PartnerServiceInfoTest {
         assertThat(updated.serviceInfo().fiveTonTruckCount()).isEqualTo(3);
         assertThat(updated.serviceInfo().availableDays()).containsExactly(DayOfWeek.SUNDAY);
         assertThat(updated.serviceInfo().closedDates()).isEmpty();
+    }
+
+    @DisplayName("이사 규모 없이 승인된 업체도 소형 이사를 등록할 수 있고, 승인 전에는 바꿀 수 없다.")
+    @Test
+    void approvedPartnersRegisterSmallMoving() {
+        Long userId = createUser();
+        Long profileId = applications.apply(userId, application(null, SEOUL_INFO)).id();
+        var small = new MovingScalesRequest(Set.of(MovingScale.SMALL));
+        assertThatThrownBy(() -> serviceInfo.updateMovingScales(userId, small))
+                .extracting("responseCode").isEqualTo(ResponseCode.FORBIDDEN);
+
+        admin.decide(profileId, new PartnerApprovalRequest(ApprovalStatus.APPROVED, null));
+        serviceInfo.updateMovingScales(userId, small);
+
+        PartnerProfileResponse updated = applications.getMy(userId);
+        assertThat(updated.approvalStatus()).isEqualTo(ApprovalStatus.APPROVED);
+        assertThat(updated.movingScales()).containsExactly(MovingScale.SMALL);
+        assertThat(updated.serviceInfo().regions()).containsExactly(ServiceRegion.SEOUL, ServiceRegion.GYEONGGI);
+    }
+
+    @DisplayName("가정 이사는 관리자만 추가할 수 있고, 추가된 뒤에는 업체가 유지하거나 뺄 수 있다.")
+    @Test
+    void onlyAdminAddsFamilyMoving() {
+        Long userId = createUser();
+        Long profileId = applications.apply(userId, application(Set.of(MovingScale.SMALL), SEOUL_INFO)).id();
+        admin.decide(profileId, new PartnerApprovalRequest(ApprovalStatus.APPROVED, null));
+        var both = new MovingScalesRequest(Set.of(MovingScale.SMALL, MovingScale.FAMILY));
+
+        assertThatThrownBy(() -> serviceInfo.updateMovingScales(userId, both))
+                .extracting("responseCode").isEqualTo(ResponseCode.FAMILY_MOVING_REQUIRES_REVIEW);
+        assertThat(applications.getMy(userId).movingScales()).containsExactly(MovingScale.SMALL);
+
+        admin.updateMovingScales(profileId, both);
+        assertThat(applications.getMy(userId).approvalStatus()).isEqualTo(ApprovalStatus.APPROVED);
+        serviceInfo.updateMovingScales(userId, new MovingScalesRequest(Set.of(MovingScale.FAMILY)));
+        assertThat(applications.getMy(userId).movingScales()).containsExactly(MovingScale.FAMILY);
+
+        serviceInfo.updateMovingScales(userId, new MovingScalesRequest(Set.of(MovingScale.SMALL)));
+        assertThatThrownBy(() -> serviceInfo.updateMovingScales(userId, both))
+                .extracting("responseCode").isEqualTo(ResponseCode.FAMILY_MOVING_REQUIRES_REVIEW);
     }
 
     @DisplayName("신청 이력이 없으면 영업 정보를 바꿀 수 없다.")

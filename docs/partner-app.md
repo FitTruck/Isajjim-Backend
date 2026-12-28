@@ -8,6 +8,7 @@
 | --- | --- |
 | 업체 신청·심사 상태 | `GET·PATCH·DELETE /api/v1/partner-applications/me`, `POST /api/v1/partner-applications` |
 | 지역·트럭·가능 날짜 수정 | `PUT /api/v1/partner/service-info` |
+| 이사 규모 수정 | `PUT /api/v1/partner/service-info/moving-scales` |
 | 받은 요청·보낸 견적·완료 목록 | `GET /api/v1/partner/quote-requests?status=` |
 | 예약 일정 | `GET /api/v1/partner/schedule?from=&to=` |
 | 요청 상세 | `GET /api/v1/partner/quote-requests/{id}` |
@@ -51,6 +52,7 @@
 
 ## 정책
 
+- 승인된 업체는 이사 규모를 직접 바꿀 수 있다. 단, 가정 이사(`FAMILY`)는 허가 확인이 필요해 새로 추가할 수 없고(`PARTNER-005`), 관리자가 `PUT /api/v1/admin/partner-applications/{id}/moving-scales`로 추가한다.
 - 규모, 출발 지역, 날짜, 남은 트럭 적재량이 맞는 업체를 최대 10곳 고른다. 도착 지역도 다니는 업체, 출발지와 같은 시·군·구 업체, 최근 7일간 요청을 적게 받은 업체 순이다.
 - 적재량 합이 2톤 이하면 소형 이사, 넘으면 가정 이사다.
 - 견적은 24시간 또는 이사 당일 0시 중 빠른 때까지 최대 5개 받는다. 기한이 지나도 고객은 받은 견적을 고를 수 있다.
