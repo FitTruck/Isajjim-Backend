@@ -138,6 +138,7 @@ public class PartnerQuoteUseCase {
         return toResponse(quote);
     }
 
+    @Transactional
     public void requestCompletion(Long quoteRequestId, Long partnerId) {
         partnerProfileService.getApprovedByUserId(partnerId);
         PartnerQuote quote = quoteService.getForPartner(quoteRequestId, partnerId);
