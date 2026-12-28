@@ -8,6 +8,7 @@ import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.domains.user.persistence.repository.PartnerProfileRepository;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
+import kr.co.isajjim.global.utils.SearchKeyword;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -89,11 +90,7 @@ public class PartnerProfileService {
     }
 
     public Page<PartnerProfile> getList(ApprovalStatus approvalStatus, String keyword, Pageable pageable) {
-        return partnerProfileRepository.search(approvalStatus, normalizeKeyword(keyword), pageable);
-    }
-
-    private String normalizeKeyword(String keyword) {
-        return (keyword == null || keyword.isBlank()) ? null : keyword.trim();
+        return partnerProfileRepository.search(approvalStatus, SearchKeyword.normalize(keyword), pageable);
     }
 
     @Transactional

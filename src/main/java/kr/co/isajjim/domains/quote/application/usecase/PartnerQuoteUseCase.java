@@ -15,7 +15,7 @@ import kr.co.isajjim.domains.quote.application.response.PartnerQuoteRequestRespo
 import kr.co.isajjim.domains.quote.domain.constant.CanceledBy;
 import kr.co.isajjim.domains.quote.domain.constant.PartnerQuoteStatus;
 import kr.co.isajjim.domains.quote.domain.constant.QuoteNotificationType;
-import kr.co.isajjim.domains.quote.domain.event.QuoteNotificationEvent;
+import kr.co.isajjim.domains.quote.domain.service.QuoteNotifier;
 import kr.co.isajjim.domains.quote.domain.service.QuoteService;
 import kr.co.isajjim.domains.quote.persistence.entity.PartnerQuote;
 import kr.co.isajjim.domains.quote.persistence.entity.QuoteRequest;
@@ -26,7 +26,6 @@ import kr.co.isajjim.global.annotation.UseCase;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,7 +50,7 @@ public class PartnerQuoteUseCase {
     private final PartnerProfileService partnerProfileService;
     private final UserService userService;
     private final ChatService chatService;
-    private final ApplicationEventPublisher eventPublisher;
+    private final QuoteNotifier quoteNotifier;
 
     public Page<PartnerQuoteRequestResponse> getList(Long partnerId, PartnerQuoteStatus status, Pageable pageable) {
         partnerProfileService.getApprovedByUserId(partnerId);
@@ -164,8 +163,7 @@ public class PartnerQuoteUseCase {
 
     private void notifyCustomer(PartnerQuote quote, QuoteNotificationType type, String body) {
         QuoteRequest request = quote.getQuoteRequest();
-        eventPublisher.publishEvent(new QuoteNotificationEvent(
-                List.of(request.getCustomerId()), type, request.getId(), body));
+        quoteNotifier.notify(request.getCustomerId(), type, request, body);
     }
 
     private PartnerQuoteRequestResponse toResponse(PartnerQuote quote) {

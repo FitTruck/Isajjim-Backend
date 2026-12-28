@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 이삿찜(Isajjim) 백엔드 — 사진 한 장으로 이사 견적을 산출하는 AI 이사 견적 서비스. 사용자가 집 사진을 업로드하면 Gemini가 가구를 찾아 트럭 개수 등 견적(3D 시뮬레이션 포함)을 산출한다. 이 Spring Boot 백엔드는 인증, 견적서 생명주기, 사용자-이사업체 채팅, 사진 분석(Gemini 직접 호출 또는 외부 AI 서버 연동)을 담당한다.
 
-스택: Spring Boot 3.5 (Java 17), Spring Data JPA, Spring Security + OAuth2(카카오/구글/네이버), JWT, Spring WebSocket(STOMP), Redisson, MySQL(로컬 런타임은 H2), Firebase Admin(Storage), AWS S3, Google Gemini, springdoc-openapi.
+스택: Spring Boot 4.1 (Java 17), Spring Data JPA, Spring Security + OAuth2(카카오/구글/네이버), JWT, Spring WebSocket(STOMP), Redis(Spring Data Redis), MySQL(테스트는 H2), Firebase Admin(푸시 알림), AWS S3, Google Gemini, springdoc-openapi.
 
 ## 빌드 & 실행
 
