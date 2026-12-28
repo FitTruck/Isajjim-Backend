@@ -138,9 +138,9 @@ public class PartnerQuoteUseCase {
         return toResponse(quote);
     }
 
+    @Transactional
     public void requestCompletion(Long quoteRequestId, Long partnerId) {
-        partnerProfileService.getApprovedByUserId(partnerId);
-        PartnerQuote quote = quoteService.getForPartner(quoteRequestId, partnerId);
+        PartnerQuote quote = getApprovedForUpdate(quoteRequestId, partnerId);
         quoteService.validateCompletionRequest(quote);
         notifyCustomer(quote, QuoteNotificationType.COMPLETION_REQUESTED,
                 quote.getCompanyName() + "에서 이사 완료 확인을 요청했습니다.");
