@@ -55,6 +55,8 @@ infra:
     client-key: unused
     secret-key: unused
     base-url: http://127.0.0.1:1
+    success-url: https://example.invalid/success
+    fail-url: https://example.invalid/fail
 auth:
   internal-token: callback-test-only-for-local-spring-mockmvc
 jwt:

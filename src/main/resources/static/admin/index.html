@@ -183,6 +183,8 @@
                 <button class="nav-item" id="navCompanies" data-action="view" data-view="companies">파트너 관리</button>
                 <button class="nav-item" id="navUsers" data-action="view" data-view="users">유저 관리</button>
                 <button class="nav-item" id="navEstimates" data-action="view" data-view="estimates">견적서 관리</button>
+                <button class="nav-item" id="navCreditBalances" data-action="view" data-view="creditBalances">크레딧 잔액 현황</button>
+                <button class="nav-item" id="navCreditTransactions" data-action="view" data-view="creditTransactions">크레딧 거래내역</button>
                 <div class="sidebar-footer">
                     <button class="btn-logout" data-action="logout">로그아웃</button>
                 </div>
@@ -386,6 +388,88 @@
                         <div class="controls">
                             <button class="btn-page" id="estimatePrevBtn" data-action="page" data-view="estimates" data-delta="-1">이전</button>
                             <button class="btn-page" id="estimateNextBtn" data-action="page" data-view="estimates" data-delta="1">다음</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Credit Balances Panel -->
+                <div id="creditBalancesPanel" class="hidden">
+                    <div class="filters">
+                        <div>
+                            <label>페이지 크기</label>
+                            <select id="creditBalanceSizeFilter" data-filter="creditBalances">
+                                <option value="10">10</option>
+                                <option value="20">20</option>
+                                <option value="50">50</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>검색 (업체명/대표자명)</label>
+                            <input type="text" id="creditBalanceKeywordFilter" placeholder="검색어 입력" data-keyword="creditBalances">
+                        </div>
+                        <div id="creditBalanceLoadingIndicator" class="loading-indicator hidden"><span class="spinner"></span>불러오는 중...</div>
+                    </div>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>유저ID</th>
+                                <th>업체명</th>
+                                <th>대표자</th>
+                                <th>현재 잔액</th>
+                                <th>액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="creditBalanceTableBody"></tbody>
+                    </table>
+
+                    <div class="pagination">
+                        <div id="creditBalancePageInfo">—</div>
+                        <div class="controls">
+                            <button class="btn-page" id="creditBalancePrevBtn" data-action="page" data-view="creditBalances" data-delta="-1">이전</button>
+                            <button class="btn-page" id="creditBalanceNextBtn" data-action="page" data-view="creditBalances" data-delta="1">다음</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Credit Transactions Panel -->
+                <div id="creditTransactionsPanel" class="hidden">
+                    <div class="filters">
+                        <div>
+                            <label>페이지 크기</label>
+                            <select id="creditTxSizeFilter" data-filter="creditTransactions">
+                                <option value="10">10</option>
+                                <option value="20">20</option>
+                                <option value="50">50</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>검색 (업체명/대표자명)</label>
+                            <input type="text" id="creditTxKeywordFilter" placeholder="검색어 입력" data-keyword="creditTransactions">
+                        </div>
+                        <div id="creditTxLoadingIndicator" class="loading-indicator hidden"><span class="spinner"></span>불러오는 중...</div>
+                    </div>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>일시</th>
+                                <th>파트너</th>
+                                <th>유형</th>
+                                <th>크레딧</th>
+                                <th>잔액</th>
+                                <th>참조</th>
+                                <th>액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="creditTxTableBody"></tbody>
+                    </table>
+
+                    <div class="pagination">
+                        <div id="creditTxPageInfo">—</div>
+                        <div class="controls">
+                            <button class="btn-page" id="creditTxPrevBtn" data-action="page" data-view="creditTransactions" data-delta="-1">이전</button>
+                            <button class="btn-page" id="creditTxNextBtn" data-action="page" data-view="creditTransactions" data-delta="1">다음</button>
                         </div>
                     </div>
                 </div>

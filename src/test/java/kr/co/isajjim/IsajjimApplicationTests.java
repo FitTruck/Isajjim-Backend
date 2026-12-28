@@ -287,7 +287,7 @@ class IsajjimApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value("tester"));
         mvc.perform(get("/api/v1/admin/users").header("Authorization", pending))
                 .andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/partner/settlements").header("Authorization", pending))
+        mvc.perform(get("/api/v1/partner-credits/balance").header("Authorization", pending))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/admin/users").header("Authorization", bearer(UserStatus.ACTIVE, Role.ADMIN)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.content").isArray());

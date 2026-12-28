@@ -103,10 +103,15 @@ public enum ResponseCode {
     UNPAID_SETTLEMENT(HttpStatus.CONFLICT, "SETTLEMENT-004", "정산을 모두 받은 뒤 탈퇴할 수 있습니다."),
 
 
-    /*    Toss    */
-    // 앱 연동 문서에 안내한 코드라서 값은 바꾸지 않는다.
+    /*    Credit    */
+    NOT_FOUND_CREDIT_CHARGE_ORDER(HttpStatus.NOT_FOUND, "CREDIT-001", "요청 크레딧 충전 주문을 찾을 수 없습니다."),
+    ALREADY_PROCESSED_CREDIT_CHARGE_ORDER(HttpStatus.CONFLICT, "CREDIT-002", "이미 처리된 크레딧 충전 주문입니다."),
+    CREDIT_CHARGE_AMOUNT_MISMATCH(HttpStatus.BAD_REQUEST, "CREDIT-003", "충전 요청 금액이 최초 요청 금액과 일치하지 않습니다."),
+    INVALID_CREDIT_CHARGE_AMOUNT(HttpStatus.BAD_REQUEST, "CREDIT-004", "충전 금액은 지정된 단위의 배수여야 합니다."),
     TOSS_PAYMENT_CONFIRM_FAILED(HttpStatus.BAD_GATEWAY, "CREDIT-005", "승인 결과를 확인할 수 없습니다. 같은 주문과 결제 키로 다시 확인해주세요."),
+    INSUFFICIENT_CREDIT(HttpStatus.CONFLICT, "CREDIT-006", "보유 크레딧이 부족합니다."),
     TOSS_PAYMENT_CANCEL_FAILED(HttpStatus.BAD_GATEWAY, "CREDIT-007", "환불 결과를 확인할 수 없습니다. 기존 환불 사유로 다시 확인해주세요."),
+    CREDIT_CHARGE_ORDER_NOT_REFUNDABLE(HttpStatus.CONFLICT, "CREDIT-008", "환불 가능한 상태의 충전 건이 아닙니다."),
     ;
 
     private final HttpStatus status;

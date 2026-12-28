@@ -2,6 +2,11 @@ package kr.co.isajjim;
 
 import com.sun.management.ThreadMXBean;
 import jakarta.persistence.EntityManager;
+import kr.co.isajjim.domains.credit.application.usecase.AdminCreditUseCase;
+import kr.co.isajjim.domains.credit.domain.service.CreditChargeOrderService;
+import kr.co.isajjim.domains.credit.domain.service.CreditLedgerService;
+import kr.co.isajjim.domains.credit.persistence.entity.CreditBalance;
+import kr.co.isajjim.domains.credit.persistence.entity.CreditTransaction;
 import kr.co.isajjim.domains.estimate.application.usecase.AdminEstimateUseCase;
 import kr.co.isajjim.domains.estimate.application.usecase.EstimateUseCase;
 import kr.co.isajjim.domains.estimate.domain.service.EstimateAnalysisService;
@@ -16,11 +21,13 @@ import kr.co.isajjim.domains.image.domain.service.ImageService;
 import kr.co.isajjim.domains.image.persistence.entity.Image;
 import kr.co.isajjim.domains.user.domain.constant.UserStatus;
 import kr.co.isajjim.domains.user.domain.service.UserService;
+import kr.co.isajjim.domains.user.persistence.entity.PartnerProfile;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.global.config.jackson.JacksonConfig;
 import kr.co.isajjim.global.llm.LlmProvider;
 import kr.co.isajjim.global.security.constant.SocialProvider;
 import kr.co.isajjim.infra.s3.domain.service.S3Service;
+import kr.co.isajjim.infra.toss.domain.service.TossPaymentClient;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.DisplayName;
@@ -46,19 +53,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 @ActiveProfiles("test")
 @Import({EstimateUseCase.class, AdminEstimateUseCase.class, EstimateService.class, UserService.class,
-        ImageService.class, JacksonConfig.class})
+        ImageService.class, AdminCreditUseCase.class, CreditLedgerService.class,
+        JacksonConfig.class})
 class ReadQueryTest {
     private static final boolean BENCHMARK = Boolean.parseBoolean(System.getenv("ISAJJIM_BENCHMARK"));
 
     @Autowired private EntityManager em;
     @Autowired private EstimateUseCase estimates;
     @Autowired private AdminEstimateUseCase adminEstimates;
+    @Autowired private AdminCreditUseCase credits;
     @Autowired private ObjectMapper mapper;
     @MockitoBean private FurnitureService furniture;
     @MockitoBean private EstimateAnalysisService analysis;
     @MockitoBean private EstimateNotificationService notifications;
     @MockitoBean private LlmProvider llm;
     @MockitoBean private S3Service s3;
+    @MockitoBean private CreditChargeOrderService orders;
+    @MockitoBean private TossPaymentClient toss;
 
     @DisplayName("견적서 목록과 상세를 응답으로 변환할 때까지 쿼리 수가 늘어나지 않는다.")
     @Test
@@ -66,6 +77,14 @@ class ReadQueryTest {
         UserEntity owner = user(0);
         for (int i = 1; i <= 32; i++) {
             UserEntity partner = user(i);
+            PartnerProfile profile = PartnerProfile.create(partner, "company" + i, "rep", "number" + i,
+                    "address", "phone", "intro", "https://example.org/image.jpg");
+            profile.approve();
+            em.persist(profile);
+            CreditBalance balance = CreditBalance.createEmpty(partner);
+            balance.increase(100L);
+            em.persist(balance);
+            em.persist(CreditTransaction.charge(partner, 100L, 100L, "TOSS_CHARGE", (long) i));
             Estimate estimate = Estimate.builder().user(owner)
                     .startLocation(LocationDetail.builder().address("from").build())
                     .endLocation(LocationDetail.builder().address("to").build()).build();
@@ -88,8 +107,11 @@ class ReadQueryTest {
         var list = estimates.getEstimates(owner.getId()).items();
         assertThat(list).hasSize(32);
         assertThat(list.get(0).images().get(0).furnitureList()).hasSize(4);
+        assertThat(credits.getBalanceOverview(null, page).getContent()).hasSize(32);
         measure("estimates", 4, () -> estimates.getEstimates(owner.getId()));
         measure("admin-estimates", 2, () -> adminEstimates.getList(null, null, page));
+        measure("balances", 2, () -> credits.getBalanceOverview(null, page));
+        measure("transactions", 2, () -> credits.getAllTransactions("company", page));
     }
 
     @DisplayName("견적서 목록 조회 결과는 배치 크기를 넘어도 상세 조회 결과와 같다.")

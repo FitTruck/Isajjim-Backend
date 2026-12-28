@@ -26,8 +26,6 @@
 
 ### 결제 대사
 
-> 이 절은 제거된 크레딧 충전 기능의 기록이다. 남은 주문을 정리할 때만 참고한다. 이사 비용 결제는 `PaymentScheduler`가 자동으로 확인한다.
-
 결제사 응답을 확인하지 못하면 `CREDIT-005` 또는 `CREDIT-007`과 HTTP 502를 반환한다. 주문은 `CONFIRMING` 또는 `REFUNDING`에 남는다. 환불 결과가 확정될 때까지 해당 크레딧은 예약 상태다.
 
 1. 아래 주문을 [Toss 결제 내역](https://docs.tosspayments.com/reference) 및 크레딧 원장과 대조한다.

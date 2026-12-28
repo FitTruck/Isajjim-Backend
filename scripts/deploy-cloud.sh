@@ -47,6 +47,8 @@ JWT_REFRESH_TOKEN_EXPIRATION_TIME=$refresh_ttl
 JWT_REFRESH_TOKEN_REISSUE_LIMIT_DAYS=$renew_days
 AWS_REGION=$region
 AWS_S3_BUCKET=$bucket
+TOSS_SUCCESS_URL=${frontend%/}/partner/credits/charge/success
+TOSS_FAIL_URL=${frontend%/}/partner/credits/charge/fail
 ENV
 
 # 누락, 빈 값 또는 여러 줄 값은 기존 인스턴스를 교체하기 전에 거부한다.
