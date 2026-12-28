@@ -9,8 +9,6 @@ import kr.co.isajjim.domains.chat.domain.service.ChatService;
 import kr.co.isajjim.domains.chat.domain.service.DeviceTokenService;
 import kr.co.isajjim.domains.chat.persistence.entity.DeviceToken;
 import kr.co.isajjim.domains.chat.persistence.repository.DeviceTokenRepository;
-import kr.co.isajjim.domains.credit.persistence.entity.CreditChargeOrder;
-import kr.co.isajjim.domains.credit.persistence.repository.CreditChargeOrderRepository;
 import kr.co.isajjim.domains.refreshtoken.domain.service.RefreshTokenService;
 import kr.co.isajjim.domains.payment.domain.service.FeePolicy;
 import kr.co.isajjim.domains.payment.domain.service.MovingPaymentService;
@@ -79,7 +77,6 @@ class AccountIntegrationTest {
     @Autowired private UserWithdrawalUseCase withdrawal;
     @Autowired private DeviceTokenService devices;
     @Autowired private DeviceTokenRepository tokens;
-    @Autowired private CreditChargeOrderRepository orders;
     @MockitoBean private S3Service s3;
     @MockitoBean private RefreshTokenService sessions;
     @MockitoBean private RestTemplate http;
@@ -201,11 +198,17 @@ class AccountIntegrationTest {
     void failedDeletionDoesNotRevokeExternalIdentityOrEraseFinancialRecords() {
         UserEntity user = createUser("test");
         userService.updateSocialRefreshToken(user.getId(), "test-refresh");
-        var order = orders.save(CreditChargeOrder.create(user, UUID.randomUUID().toString(), "test", 100L, 1L));
-        assertThatThrownBy(() -> withdrawal.withdraw(user.getId())).isInstanceOf(DataIntegrityViolationException.class);
-        assertThat(users.existsById(user.getId())).isTrue();
-        assertThat(orders.existsById(order.getId())).isTrue();
-        verifyNoInteractions(sessions, http);
+        // 코드에서 지운 크레딧 테이블처럼, 엔티티 없이 DB에만 남은 결제 기록도 보호한다.
+        jdbc.execute("CREATE TABLE legacy_payment (user_id BIGINT NOT NULL, FOREIGN KEY (user_id) REFERENCES users (user_id))");
+        try {
+            jdbc.update("INSERT INTO legacy_payment (user_id) VALUES (?)", user.getId());
+            assertThatThrownBy(() -> withdrawal.withdraw(user.getId())).isInstanceOf(DataIntegrityViolationException.class);
+            assertThat(users.existsById(user.getId())).isTrue();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM legacy_payment", Long.class)).isEqualTo(1L);
+            verifyNoInteractions(sessions, http);
+        } finally {
+            jdbc.execute("DROP TABLE legacy_payment");
+        }
     }
 
     private UserEntity createUser(String name) {

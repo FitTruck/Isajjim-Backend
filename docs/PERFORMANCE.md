@@ -21,8 +21,10 @@
 | --- | --- |
 | `/api/v1/estimates` | [견적과 출발·도착 주소](../src/main/java/kr/co/isajjim/domains/estimate/persistence/repository/EstimateRepository.java)를 한 번에 읽는다. 사진·가구·품목은 응답에 필요한 필드만 각각 한 번씩 읽고 [ID로 묶는다](../src/main/java/kr/co/isajjim/domains/estimate/domain/service/EstimateService.java). 빈 목록이면 첫 조회에서 끝난다. |
 | `/api/v1/admin/estimates` | 견적과 사용자를 조인해 [목록 응답](../src/main/java/kr/co/isajjim/domains/estimate/application/response/AdminEstimateResponse.java)을 바로 만든다. 각 견적의 상세 정보와 사진을 별도로 불러오지 않는다. |
-| `/api/v1/admin/credits/balances` | [승인된 파트너와 잔액](../src/main/java/kr/co/isajjim/domains/credit/persistence/repository/CreditBalanceRepository.java)을 함께 읽는다. 총잔액에서 환불 예약분을 빼서 사용 가능 잔액을 구한다. 잔액 행이 없으면 0을 반환한다. |
-| `/api/v1/admin/credits/transactions` | [거래와 사용자](../src/main/java/kr/co/isajjim/domains/credit/persistence/repository/CreditTransactionRepository.java)를 함께 읽고 검색어가 있으면 `EXISTS`로 파트너 조건을 확인한다. |
+| `/api/v1/admin/credits/balances` | 승인된 파트너와 잔액을 함께 읽는다. 총잔액에서 환불 예약분을 빼서 사용 가능 잔액을 구한다. 잔액 행이 없으면 0을 반환한다. |
+| `/api/v1/admin/credits/transactions` | 거래와 사용자를 함께 읽고 검색어가 있으면 `EXISTS`로 파트너 조건을 확인한다. |
+
+파트너 잔액과 크레딧 거래 내역은 측정 당시의 기록이다. 크레딧 기능은 쓰는 곳이 없어 이후 코드에서 제거했고, 회귀 테스트도 견적 조회만 검사한다.
 
 관리자 목록의 2회는 페이지 데이터와 전체 건수 조회를 합한 값이다. 사용자 견적은 기존 응답 형식을 유지해 한 사용자의 전체 목록을 반환한다. SQL 횟수가 일정해도 견적·사진 수에 따라 응답 크기와 메모리 사용량은 늘어난다. JSON 크기 감소에는 [들여쓰기 제거](../src/main/java/kr/co/isajjim/global/config/jackson/JacksonConfig.java)도 반영됐다.
 

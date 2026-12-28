@@ -101,9 +101,6 @@ infra:
     client-key: ${TOSS_CLIENT_KEY}
     secret-key: ${TOSS_SECRET_KEY}
     base-url: ${TOSS_BASE_URL:https://api.tosspayments.com}
-    success-url: ${TOSS_SUCCESS_URL}
-    fail-url: ${TOSS_FAIL_URL}
-    krw-per-credit: ${TOSS_KRW_PER_CREDIT:1}
 
 # 이사 비용 결제. 수수료율(%)을 넣어야 결제가 켜진다.
 payment:

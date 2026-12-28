@@ -47,18 +47,6 @@ public class TossPaymentClient {
         return payment.approvedTime();
     }
 
-    public void cancel(String paymentKey, String orderId, Long amount, String reason) {
-        TossPaymentResponse payment = execute(client.post()
-                        .uri("/v1/payments/{paymentKey}/cancel", paymentKey)
-                        .header("Idempotency-Key", "refund-" + orderId)
-                        .body(new TossCancelRequest(reason, null)),
-                ResponseCode.TOSS_PAYMENT_CANCEL_FAILED);
-        if (!payment.matches(paymentKey, orderId, amount) || !"CANCELED".equals(payment.status())
-                || !Long.valueOf(0).equals(payment.balanceAmount())) {
-            throw new BaseException(ResponseCode.TOSS_PAYMENT_CANCEL_FAILED);
-        }
-    }
-
     // 토스에 없거나 결제 키가 잘못됐으면 비어 있다.
     public Optional<TossPaymentResponse> find(String paymentKey) {
         try {
