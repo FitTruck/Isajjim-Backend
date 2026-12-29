@@ -25,6 +25,7 @@ import kr.co.isajjim.domains.user.persistence.entity.PartnerProfile;
 import kr.co.isajjim.global.annotation.UseCase;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
+import kr.co.isajjim.infra.s3.domain.service.S3Service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -51,6 +52,7 @@ public class PartnerQuoteUseCase {
     private final UserService userService;
     private final ChatService chatService;
     private final QuoteNotifier quoteNotifier;
+    private final S3Service s3Service;
 
     public Page<PartnerQuoteRequestResponse> getList(Long partnerId, PartnerQuoteStatus status, Pageable pageable) {
         partnerProfileService.getApprovedByUserId(partnerId);
@@ -78,7 +80,8 @@ public class PartnerQuoteUseCase {
         QuoteRequest request = quote.getQuoteRequest();
         EstimateDetailResponse estimate = canViewEstimate(quote)
                 ? estimateService.findDetail(request.getEstimateId())
-                        .map(found -> QuoteMapper.toPartnerEstimate(found, quote)).orElse(null)
+                        .map(found -> QuoteMapper.toPartnerEstimate(found, quote,
+                                s3Service::generateRoomPhotoReadUrl)).orElse(null)
                 : null;
         String customerName = quote.getStatus() == PartnerQuoteStatus.SELECTED
                 ? userService.getDisplayName(request.getCustomerId()) : null;

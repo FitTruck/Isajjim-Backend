@@ -10,6 +10,7 @@ import kr.co.isajjim.domains.user.persistence.repository.UserRepository;
 import kr.co.isajjim.global.security.constant.SocialProvider;
 import kr.co.isajjim.global.security.token.JwtProvider;
 import kr.co.isajjim.global.security.token.Token;
+import org.hamcrest.Matcher;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.*;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -125,8 +127,12 @@ class EstimateWorkflowTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.aiStatus").value("COMPLETED"))
                 .andExpect(jsonPath("$.data.preferredMovingDate").value("2030-05-04"))
                 .andExpect(jsonPath("$.data.startLocation.address").value("test"))
-                .andExpect(jsonPath("$.data.images[0].imageUrl").value(url))
+                .andExpect(jsonPath("$.data.images[0].imageUrl").value(signed(url)))
                 .andExpect(jsonPath("$.data.images[0].furnitureList.length()").value(2));
+        mvc.perform(get(ESTIMATES).header(AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.data.items[0].images[0].imageUrl").value(signed(url)));
+        // 서명 주소는 응답에만 넣고 DB에는 원래 주소를 그대로 둔다.
+        assertThat(estimates.findImages(userIds.get(0))).extracting("url").containsExactly(url);
         mvc.perform(get(ESTIMATES).header(AUTHORIZATION, other))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items").isEmpty());
     }
@@ -148,6 +154,10 @@ class EstimateWorkflowTest {
         mvc.perform(post(REFRESH).contentType(APPLICATION_JSON)
                         .content("{\"refreshToken\":\"" + next.get("refreshToken").asString() + "\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    private static Matcher<String> signed(String url) {
+        return allOf(startsWith(url + "?"), containsString("X-Amz-Expires=600"), containsString("X-Amz-Signature="));
     }
 
     private Token login() {

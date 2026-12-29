@@ -62,7 +62,8 @@ Gradle 테스트 JVM에 다음 시스템 속성을 별도 초기화 스크립트
 | `AUTH_TOKEN` | `server` 모드에서 AI 서버와 공유하는 32~256자 난수. 예를 들어 `openssl rand -hex 32`로 생성한다. VM 배포는 모의 모드에서도 Secret Manager 값을 읽는다. |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini API 키와 대화 요약용 모델명. 키는 사진 분석에도 쓴다. |
 | `GEMINI_FALLBACK_API_KEY` | 선택. 첫 키의 크레딧이나 한도가 떨어졌거나 키가 막혔을 때 쓰는 두 번째 키. 유료 키를 `GEMINI_API_KEY`에, 무료 키를 여기에 두면 크레딧이 떨어져도 무료 한도 안에서 계속 동작한다. 무료 등급에 보낸 사진과 대화는 Google 제품 개선에 쓰일 수 있다. |
-| `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `AWS_REGION`, `AWS_S3_BUCKET` | S3 서명·삭제용 접근 키 쌍, 리전, 버킷 이름 |
+| `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `AWS_REGION`, `AWS_S3_BUCKET` | S3 업로드·조회 서명과 삭제에 쓰는 접근 키 쌍, 리전, 버킷 이름. 키에는 집 사진(`room/*`)의 `s3:GetObject` 권한이 있어야 한다. |
+| `AWS_S3_READ_URL_TTL` | 선택. 집 사진 조회 주소의 유효 시간. 기본값은 `10m`이다. |
 | `TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY`, `TOSS_BASE_URL` | 같은 환경의 결제 키 쌍과 API 기본 HTTPS URL |
 | `TOSS_SUCCESS_URL`, `TOSS_FAIL_URL`, `TOSS_KRW_PER_CREDIT` | 결제 성공·실패 시 돌아갈 URL과 크레딧당 원화 금액. 양의 정수이며 기본값은 1이다. |
 | `MOVING_FEE_RATE_PERCENT`, `MOVING_PAYMENT_SUCCESS_URL`, `MOVING_PAYMENT_FAIL_URL` | 이사 비용 결제 수수료율(%)과 돌아갈 URL. 수수료율이 비어 있으면 결제가 꺼진다. |

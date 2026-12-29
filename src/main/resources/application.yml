@@ -97,6 +97,8 @@ infra:
       static: ${AWS_REGION}
     s3:
       bucket: ${AWS_S3_BUCKET}
+      # 집 사진 조회 주소의 유효 시간. 외부 AI 서버도 이 안에 사진을 받아야 하므로 analysis-timeout보다 짧게 두지 않는다.
+      read-url-ttl: ${AWS_S3_READ_URL_TTL:10m}
   toss:
     client-key: ${TOSS_CLIENT_KEY}
     secret-key: ${TOSS_SECRET_KEY}

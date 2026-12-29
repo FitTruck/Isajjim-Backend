@@ -46,6 +46,8 @@ import java.util.Arrays;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 @DataJpaTest(showSql = false, properties = {
         "spring.jpa.properties.hibernate.generate_statistics=true",
@@ -138,6 +140,7 @@ class ReadQueryTest {
         }
         em.flush();
         em.clear();
+        when(s3.generateRoomPhotoReadUrl(anyString())).thenAnswer(call -> call.getArgument(0) + "?signed");
         var stats = em.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
         stats.clear();
         var result = estimates.getEstimates(owner.getId()).items();
@@ -145,6 +148,10 @@ class ReadQueryTest {
         assertThat(result).hasSize(66);
         assertThat(result).contains(estimates.getDetailEstimates(empty.getId(), owner.getId()),
                 estimates.getDetailEstimates(sample.getId(), owner.getId()));
+        assertThat(result.stream().flatMap(item -> item.images().stream()))
+                .hasSize(130).allMatch(image -> image.imageUrl().endsWith(".jpg?signed"));
+        assertThat(adminEstimates.getDetail(sample.getId()))
+                .isEqualTo(estimates.getDetailEstimates(sample.getId(), owner.getId()));
         var otherEstimates = estimates.getEstimates(other.getId()).items();
         assertThat(otherEstimates).singleElement().satisfies(item -> {
             assertThat(item.images()).isEmpty();

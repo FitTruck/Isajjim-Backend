@@ -7,6 +7,7 @@ import kr.co.isajjim.domains.image.application.response.ImageResponse;
 import kr.co.isajjim.domains.image.persistence.entity.Image;
 
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 public class ImageMapper {
     public static Image toImage(
@@ -17,13 +18,14 @@ public class ImageMapper {
                 .build();
     }
 
-    public static ImageResponse fromImage(Image image) {
+    /** readUrl은 저장된 주소를 응답에 넣을 서명 주소로 바꾼다. */
+    public static ImageResponse fromImage(Image image, UnaryOperator<String> readUrl) {
         List<Furniture> furnitureList = image.getFurnitures();
         List<FurnitureResponse> responses = furnitureList.stream().map(FurnitureMapper::fromFurniture).toList();
 
         return ImageResponse.builder()
                 .imageId(image.getId())
-                .imageUrl(image.getImageUrl())
+                .imageUrl(readUrl.apply(image.getImageUrl()))
                 .furnitureList(responses)
                 .build();
     }

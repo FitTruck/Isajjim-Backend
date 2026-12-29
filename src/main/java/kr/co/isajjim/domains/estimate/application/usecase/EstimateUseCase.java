@@ -58,7 +58,7 @@ public class EstimateUseCase {
         Estimate estimate = estimateService.getDetail(estimateId);
         estimate.validateOwner(userId);
 
-        return EstimateMapper.fromEstimate(estimate);
+        return EstimateMapper.fromEstimate(estimate, s3Service::generateRoomPhotoReadUrl);
     }
 
     @Transactional

@@ -94,6 +94,7 @@ class EstimateAnalysisTest {
 
     @BeforeEach
     void createOwner() {
+        when(s3.generateRoomPhotoReadUrl(PHOTO)).thenReturn(PHOTO + "?signed");
         owner = users.save(UserEntity.socialSignup("owner", "owner@example.org", SocialProvider.GOOGLE,
                 UUID.randomUUID().toString(), UserStatus.ACTIVE));
     }
@@ -107,6 +108,7 @@ class EstimateAnalysisTest {
         assertThat(detail.aiStatus()).isEqualTo(AIStatus.COMPLETED);
         assertThat(detail.images()).singleElement().satisfies(image -> {
             assertThat(image.imageId()).isPositive();
+            assertThat(image.imageUrl()).isEqualTo(PHOTO + "?signed");
             assertThat(image.furnitureList()).hasSize(2);
         });
     }
@@ -364,9 +366,11 @@ class EstimateAnalysisTest {
         Long id = target.getId();
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
-        var service = new AIService(builder.build(), analysis, API, AiMode.SERVER, photoAnalyzer, "test-header");
+        var service = new AIService(builder.build(), analysis, s3, API, AiMode.SERVER, photoAnalyzer, "test-header");
         server.expect(requestTo(API + "/analyze-furniture"))
                 .andExpect(header("X-Internal-Token", "test-header"))
+                .andExpect(jsonPath("$.image_urls[0].id").value(target.getImages().get(0).getId()))
+                .andExpect(jsonPath("$.image_urls[0].url").value(PHOTO + "?signed"))
                 .andExpect(request -> {
                     assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
                     assertThat(status(id)).isEqualTo(AIStatus.PROCESSING);
@@ -388,7 +392,7 @@ class EstimateAnalysisTest {
     void failedOrMismatchedAcceptanceEndsAnalysisAndNotifiesOwner() {
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
-        var service = new AIService(builder.build(), analysis, API, AiMode.SERVER, photoAnalyzer, "test-header");
+        var service = new AIService(builder.build(), analysis, s3, API, AiMode.SERVER, photoAnalyzer, "test-header");
         server.expect(requestTo(API + "/analyze-furniture")).andRespond(withServerError());
         server.expect(requestTo(API + "/analyze-furniture")).andRespond(withSuccess("""
                 {"success":true,"estimate_id":-1,"status":"processing"}
@@ -401,7 +405,7 @@ class EstimateAnalysisTest {
             verify(sse).complete(id, "FAILED");
         }
         server.verify();
-        assertThatThrownBy(() -> new AIService(builder.build(), analysis, "http://example.org", AiMode.SERVER, photoAnalyzer, "secret"))
+        assertThatThrownBy(() -> new AIService(builder.build(), analysis, s3, "http://example.org", AiMode.SERVER, photoAnalyzer, "secret"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -411,7 +415,7 @@ class EstimateAnalysisTest {
         var analyzer = mock(PhotoAnalyzer.class);
         ObjectProvider<PhotoAnalyzer> provider = mock();
         when(provider.getObject()).thenReturn(analyzer);
-        var service = new AIService(RestClient.create(), analysis, "", AiMode.GEMINI, provider, "");
+        var service = new AIService(RestClient.create(), analysis, s3, "", AiMode.GEMINI, provider, "");
         Estimate analyzed = pending(1);
         Estimate broken = pending(1);
         when(analyzer.analyze(any(), any())).thenAnswer(call -> {
@@ -438,7 +442,7 @@ class EstimateAnalysisTest {
         var analyzer = mock(PhotoAnalyzer.class);
         ObjectProvider<PhotoAnalyzer> provider = mock();
         when(provider.getObject()).thenReturn(analyzer);
-        var service = new AIService(RestClient.create(), analysis, "", AiMode.GEMINI, provider, "");
+        var service = new AIService(RestClient.create(), analysis, s3, "", AiMode.GEMINI, provider, "");
         Estimate target = pending(1);
         Long id = target.getId();
         List<Boolean> processing = new ArrayList<>();
