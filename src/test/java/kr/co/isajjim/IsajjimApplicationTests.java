@@ -199,6 +199,14 @@ class IsajjimApplicationTests {
                 .andExpect(jsonPath("$.data.content").isEmpty());
         mvc.perform(post("/api/v1/quote-requests/999999/complete").with(user)).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("QUOTE-001"));
+        String cancel = "/api/v1/quote-requests/999999/cancel";
+        for (String body : new String[]{"{\"reason\":\"변경\"}", "{\"reason\":\"변경\",\"expectedStatus\":\"OPEN\"}"}) {
+            mvc.perform(post(cancel).with(user).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("QUOTE-001"));
+        }
+        mvc.perform(post(cancel).with(user).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"변경\",\"expectedStatus\":\"UNKNOWN\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @DisplayName("AI 콜백은 본문을 읽기 전에 내부 토큰을 검증하고, 토큰 헤더가 중복되면 거부한다.")
