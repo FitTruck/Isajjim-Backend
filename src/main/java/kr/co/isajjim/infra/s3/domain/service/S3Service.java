@@ -10,8 +10,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 import java.net.URL;
@@ -37,9 +39,10 @@ public class S3Service {
     private final ObjectProvider<S3Client> s3Client;
     private final String bucketName;
     private final String baseUrl;
+    private final Duration readUrlTtl;
 
     public S3Service(S3Presigner s3Presigner, ObjectProvider<S3Client> s3Client, String bucketName, String region) {
-        this(s3Presigner, s3Client, bucketName, region, "");
+        this(s3Presigner, s3Client, bucketName, region, "", Duration.ofMinutes(10));
     }
 
     // endpoint가 비어 있으면 AWS 주소를 쓴다. 값은 S3 호환 저장소(E2E의 MinIO 등)에서만 설정한다.
@@ -47,13 +50,18 @@ public class S3Service {
     public S3Service(S3Presigner s3Presigner, ObjectProvider<S3Client> s3Client,
                      @Value("${infra.aws.s3.bucket}") String bucketName,
                      @Value("${infra.aws.region.static}") String region,
-                     @Value("${infra.aws.s3.endpoint:}") String endpoint) {
+                     @Value("${infra.aws.s3.endpoint:}") String endpoint,
+                     @Value("${infra.aws.s3.read-url-ttl:10m}") Duration readUrlTtl) {
+        if (readUrlTtl.isZero() || readUrlTtl.isNegative()) {
+            throw new IllegalArgumentException("infra.aws.s3.read-url-ttl must be positive");
+        }
         this.s3Presigner = s3Presigner;
         this.s3Client = s3Client;
         this.bucketName = bucketName;
         this.baseUrl = endpoint.isBlank()
                 ? "https://" + bucketName + ".s3." + region + ".amazonaws.com/"
                 : S3Config.endpoint(endpoint) + "/" + bucketName + "/";
+        this.readUrlTtl = readUrlTtl;
     }
 
     public String createKey(String fileName, S3Folder folder, Long userId) {
@@ -83,6 +91,25 @@ public class S3Service {
 
     public String generateFileUrl(String key) {
         return baseUrl + key;
+    }
+
+    /**
+     * 저장된 집 사진 주소를 잠시만 열리는 서명 주소로 바꾼다. 볼 권한을 확인한 뒤에만 호출하고, 결과는 저장하거나 로그에 남기지 않는다.
+     * 저장소를 옮기기 전의 주소처럼 이 버킷의 집 사진이 아니면 서명할 수 없으므로 그대로 돌려준다.
+     */
+    public String generateRoomPhotoReadUrl(String fileUrl) {
+        if (fileUrl == null || !fileUrl.startsWith(baseUrl + S3Folder.ROOM.getPath() + "/")) {
+            return fileUrl;
+        }
+        // 예전 파일 이름에는 한글이나 공백이 있을 수 있다. 저장된 값은 인코딩하지 않은 키이며 SDK가 인코딩한다.
+        GetObjectRequest request = GetObjectRequest.builder()
+                .bucket(bucketName)
+                .key(fileUrl.substring(baseUrl.length()))
+                .build();
+        return s3Presigner.presignGetObject(GetObjectPresignRequest.builder()
+                .signatureDuration(readUrlTtl)
+                .getObjectRequest(request)
+                .build()).url().toString();
     }
 
     // 다른 사용자의 파일인지, 다른 용도의 파일인지, 형식이 잘못됐는지는 구분하지 않는다.

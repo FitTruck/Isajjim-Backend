@@ -13,6 +13,7 @@ import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 public class EstimateMapper {
     public static Estimate toEstimate(
@@ -24,10 +25,12 @@ public class EstimateMapper {
     }
 
     public static EstimateDetailResponse fromEstimate(
-            Estimate estimate
+            Estimate estimate,
+            UnaryOperator<String> readUrl
     ) {
         List<Image> images = estimate.getImages();
-        List<ImageResponse> imageResponses = images.stream().map(ImageMapper::fromImage).toList();
+        List<ImageResponse> imageResponses = images.stream()
+                .map(image -> ImageMapper.fromImage(image, readUrl)).toList();
 
         List<EstimateItem> items = estimate.getEstimateItems();
         List<EstimateItemResponse> itemResponses = items.stream().map(EstimateMapper::fromEstimateItem).toList();

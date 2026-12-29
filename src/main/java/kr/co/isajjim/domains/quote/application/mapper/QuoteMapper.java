@@ -18,6 +18,7 @@ import kr.co.isajjim.global.utils.ContactMasker;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 public class QuoteMapper {
 
@@ -97,8 +98,9 @@ public class QuoteMapper {
                 .build();
     }
 
-    public static EstimateDetailResponse toPartnerEstimate(Estimate estimate, PartnerQuote quote) {
-        EstimateDetailResponse detail = EstimateMapper.fromEstimate(estimate);
+    public static EstimateDetailResponse toPartnerEstimate(Estimate estimate, PartnerQuote quote,
+                                                           UnaryOperator<String> readUrl) {
+        EstimateDetailResponse detail = EstimateMapper.fromEstimate(estimate, readUrl);
         if (quote.getStatus() == PartnerQuoteStatus.SELECTED) {
             return detail;
         }

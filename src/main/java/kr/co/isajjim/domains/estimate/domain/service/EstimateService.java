@@ -22,6 +22,7 @@ import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
 import kr.co.isajjim.global.llm.LlmProvider;
 import kr.co.isajjim.global.utils.SearchKeyword;
+import kr.co.isajjim.infra.s3.domain.service.S3Service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -40,6 +41,7 @@ public class EstimateService {
     private final EstimateRepository estimateRepository;
     private final LlmProvider llmProvider;
     private final QuoteRequestRepository quoteRequestRepository;
+    private final S3Service s3Service;
 
     // 업체가 받은 내용과 달라지지 않도록 견적을 요청한 뒤에는 고객의 수정을 막는다.
     public Estimate getEditable(Long estimateId, Long userId) {
@@ -72,7 +74,8 @@ public class EstimateService {
         }
         Map<Long, List<ImageResponse>> images = new HashMap<>();
         for (var row : estimateRepository.findImages(userId)) {
-            var image = new ImageResponse(row.imageId(), row.url(), furniture.getOrDefault(row.imageId(), List.of()));
+            var image = new ImageResponse(row.imageId(), s3Service.generateRoomPhotoReadUrl(row.url()),
+                    furniture.getOrDefault(row.imageId(), List.of()));
             images.computeIfAbsent(row.estimateId(), id -> new ArrayList<>()).add(image);
         }
         Map<Long, List<EstimateItemResponse>> items = new HashMap<>();

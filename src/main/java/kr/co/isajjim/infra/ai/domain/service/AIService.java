@@ -10,6 +10,7 @@ import kr.co.isajjim.infra.ai.photo.PhotoAnalyzer;
 import kr.co.isajjim.global.config.security.CallbackAuthorization;
 import kr.co.isajjim.global.utils.SecureEndpoint;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import kr.co.isajjim.infra.s3.domain.service.S3Service;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,8 +28,9 @@ public class AIService {
     private final ObjectProvider<PhotoAnalyzer> photoAnalyzer;
     private final RestClient restClient;
     private final EstimateAnalysisService analysis;
+    private final S3Service s3Service;
 
-    public AIService(RestClient restClient, EstimateAnalysisService analysis,
+    public AIService(RestClient restClient, EstimateAnalysisService analysis, S3Service s3Service,
                      @Value("${infra.ai.base-url}") String url,
                      @Value("${infra.ai.mode}") AiMode mode,
                      ObjectProvider<PhotoAnalyzer> photoAnalyzer,
@@ -39,6 +41,7 @@ public class AIService {
         this.mode = mode;
         this.photoAnalyzer = photoAnalyzer;
         this.analysis = analysis;
+        this.s3Service = s3Service;
         this.restClient = mode == AiMode.SERVER ? restClient.mutate()
                 .baseUrl(SecureEndpoint.requireHttps(url))
                 .defaultHeader(CallbackAuthorization.HEADER, token)
@@ -67,9 +70,12 @@ public class AIService {
     }
 
     private void requestAnalysis(Long estimateId, List<ImageAnalysisDto> images) {
+        List<ImageAnalysisDto> signed = images.stream()
+                .map(image -> new ImageAnalysisDto(image.id(), s3Service.generateRoomPhotoReadUrl(image.url())))
+                .toList();
         var response = restClient.post()
                 .uri("/analyze-furniture")
-                .body(Map.of("estimate_id", estimateId, "image_urls", images))
+                .body(Map.of("estimate_id", estimateId, "image_urls", signed))
                 .retrieve()
                 .toEntity(AnalysisAccepted.class);
         AnalysisAccepted accepted = response.getBody();

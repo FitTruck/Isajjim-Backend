@@ -5,6 +5,7 @@ import kr.co.isajjim.domains.image.application.response.ImageAnalysisDto;
 import kr.co.isajjim.infra.ai.application.dto.AIAnalysisResponse.FurnitureInfo;
 import kr.co.isajjim.infra.ai.application.dto.AIAnalysisResponse.ImageResult;
 import kr.co.isajjim.infra.ai.photo.Detection.Size;
+import kr.co.isajjim.infra.s3.domain.service.S3Service;
 import org.bytedeco.opencv.opencv_core.Mat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -25,7 +26,8 @@ class PhotoAnalyzerTest {
 
     private final PhotoDownloader downloader = mock(PhotoDownloader.class);
     private final GeminiVision vision = mock(GeminiVision.class);
-    private final PhotoAnalyzer analyzer = new PhotoAnalyzer(downloader, vision, 1);
+    private final S3Service s3 = mock(S3Service.class);
+    private final PhotoAnalyzer analyzer = new PhotoAnalyzer(downloader, vision, s3, 1);
     private final List<ImageAnalysisDto> images = new ArrayList<>();
     private final AtomicBoolean processing = new AtomicBoolean(true);
 
@@ -173,18 +175,35 @@ class PhotoAnalyzerTest {
         assertThat(items(analyze(), 0)).hasSize(1);
     }
 
+    @DisplayName("기다리는 동안 만료되지 않도록 사진마다 내려받기 직전에 서명한다.")
+    @Test
+    void signsEachPhotoRightBeforeDownloadingIt() {
+        photo(png(room(1)), sofa(1800, 100, 120, 330, 440));
+        photo(png(room(2)), sofa(1800, 100, 120, 330, 440));
+
+        analyze();
+
+        var order = inOrder(s3, downloader);
+        for (int id = 1; id <= 2; id++) {
+            order.verify(s3).generateRoomPhotoReadUrl("https://photos.example/" + id);
+            order.verify(downloader).download("https://signed.example/" + id);
+        }
+    }
+
     @DisplayName("동시 분석 수가 범위를 벗어나면 서버를 시작할 수 없다.")
     @Test
     void rejectsInvalidConcurrency() {
         for (int concurrency : new int[]{0, 17}) {
-            assertThatIllegalArgumentException().isThrownBy(() -> new PhotoAnalyzer(downloader, vision, concurrency));
+            assertThatIllegalArgumentException().isThrownBy(() -> new PhotoAnalyzer(downloader, vision, s3, concurrency));
         }
     }
 
     private void photo(byte[] file, Detection... detections) {
         long id = images.size() + 1;
         images.add(new ImageAnalysisDto(id, "https://photos.example/" + id));
-        when(downloader.download("https://photos.example/" + id)).thenReturn(file);
+        // 저장된 주소로는 내려받을 수 없고, 서명한 주소로만 받을 수 있다.
+        when(s3.generateRoomPhotoReadUrl("https://photos.example/" + id)).thenReturn("https://signed.example/" + id);
+        when(downloader.download("https://signed.example/" + id)).thenReturn(file);
         when(vision.detect(any(), any(), eq(id))).thenReturn(List.of(detections));
     }
 

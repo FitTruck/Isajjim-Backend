@@ -7,6 +7,7 @@ import kr.co.isajjim.infra.ai.application.dto.AIAnalysisResponse.FurnitureInfo;
 import kr.co.isajjim.infra.ai.application.dto.AIAnalysisResponse.ImageResult;
 import kr.co.isajjim.infra.ai.photo.ViewLinker.LinkedItem;
 import kr.co.isajjim.infra.ai.photo.ViewLinker.View;
+import kr.co.isajjim.infra.s3.domain.service.S3Service;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -37,11 +38,12 @@ public class PhotoAnalyzer {
 
     private final PhotoDownloader downloader;
     private final GeminiVision vision;
+    private final S3Service s3Service;
     private final ExecutorService photos;
     // 펼친 사진은 한 장에 최대 75MB다. 모델 응답을 기다리는 동안에는 갖고 있지 않으므로 한 장씩만 처리한다.
     private final Semaphore pixels = new Semaphore(1, true);
 
-    PhotoAnalyzer(PhotoDownloader downloader, GeminiVision vision,
+    PhotoAnalyzer(PhotoDownloader downloader, GeminiVision vision, S3Service s3Service,
                   @Value("${infra.ai.gemini.concurrency:4}") int concurrency) {
         if (concurrency < 1 || concurrency > MAX_CONCURRENCY) {
             throw new IllegalArgumentException("사진 동시 분석 수(AI_GEMINI_CONCURRENCY)는 1~" + MAX_CONCURRENCY + "여야 합니다.");
@@ -49,6 +51,7 @@ public class PhotoAnalyzer {
         OpenCv.load();
         this.downloader = downloader;
         this.vision = vision;
+        this.s3Service = s3Service;
         this.photos = Executors.newFixedThreadPool(concurrency, task -> new Thread(task, "Photo"));
     }
 
@@ -110,7 +113,9 @@ public class PhotoAnalyzer {
         scenes.requireNoFailure();
         try {
             requireProcessing(processing);
-            Prepared prepared = prepare(index, downloader.download(image.url()), compare, scenes);
+            // 차례를 기다리는 동안 만료되지 않도록 내려받기 직전에 서명한다.
+            byte[] file = downloader.download(s3Service.generateRoomPhotoReadUrl(image.url()));
+            Prepared prepared = prepare(index, file, compare, scenes);
             scenes.requireNoFailure();
             requireProcessing(processing);
             List<Detection> detections = prepared.source() == index

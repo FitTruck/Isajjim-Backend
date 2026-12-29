@@ -26,6 +26,7 @@ import kr.co.isajjim.domains.estimate.persistence.entity.ItemType;
 import kr.co.isajjim.domains.estimate.persistence.entity.LocationDetail;
 import kr.co.isajjim.domains.estimate.persistence.repository.EstimateRepository;
 import kr.co.isajjim.domains.furniture.domain.service.FurnitureService;
+import kr.co.isajjim.domains.image.persistence.entity.Image;
 import kr.co.isajjim.domains.notification.domain.service.NotificationService;
 import kr.co.isajjim.domains.quote.application.request.PartnerQuoteSendRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeAnswerRequest;
@@ -105,6 +106,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.*;
 
 @DataJpaTest(showSql = false)
 @ActiveProfiles("test")
@@ -117,6 +119,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class QuoteWorkflowTest {
 
+    private static final String PHOTO = "https://example.org/room/1/photo.jpg";
     private static final LocalDate MOVING_DATE = LocalDate.now().plusDays(30);
     private static final Set<DayOfWeek> EVERY_DAY = EnumSet.allOf(DayOfWeek.class);
     private static final PageRequest PAGE = PageRequest.of(0, 20);
@@ -206,6 +209,33 @@ class QuoteWorkflowTest {
                 QuoteNotificationType.PRICE_CHANGE_PROPOSED, QuoteNotificationType.PRICE_CHANGE_ANSWERED,
                 QuoteNotificationType.PRICE_CHANGE_PROPOSED, QuoteNotificationType.COMPLETION_REQUESTED,
                 QuoteNotificationType.MOVING_COMPLETED);
+    }
+
+    @DisplayName("집 사진의 서명 주소는 요청을 받은 승인 업체가 견적서를 볼 수 있는 동안에만 발급한다.")
+    @Test
+    void signsRoomPhotosOnlyForPartnersAllowedToSeeThem() {
+        when(s3.generateRoomPhotoReadUrl(PHOTO)).thenReturn(PHOTO + "?signed");
+        Long partner = createPartner("업체");
+        Long id = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
+        Long stranger = createPartner("요청받지 않은 업체");
+
+        assertThat(partners.get(id, partner).estimate().images())
+                .singleElement().extracting("imageUrl").isEqualTo(PHOTO + "?signed");
+        clearInvocations(s3);
+        assertThatThrownBy(() -> partners.get(id, stranger)).isInstanceOf(BaseException.class);
+        partners.send(id, partner, new PartnerQuoteSendRequest(400_000L, null));
+        customers.select(id, customer, select(customers.get(id, customer), partner, 400_000L));
+        verifyNoInteractions(s3);
+        assertThat(partners.get(id, partner).estimate().images())
+                .singleElement().extracting("imageUrl").isEqualTo(PHOTO + "?signed");
+
+        partners.cancelReservation(id, partner, new QuoteCancelRequest("차량 고장"));
+        clearInvocations(s3);
+        assertThat(partners.get(id, partner).estimate()).isNull();
+        Long profileId = profiles.findByUser_Id(partner).orElseThrow().getId();
+        admin.decide(profileId, new PartnerApprovalRequest(ApprovalStatus.REJECTED, "서류 만료"));
+        assertCode(() -> partners.get(id, partner), ResponseCode.FORBIDDEN);
+        verifyNoInteractions(s3);
     }
 
     @DisplayName("규모, 지역, 요일, 쉬는 날, 트럭이 맞고 승인된 업체에만 요청이 간다.")
@@ -730,6 +760,7 @@ class QuoteWorkflowTest {
                 .startLocation(LocationDetail.builder().address("제주특별자치도 제주시 첨단로 242").detailAddress("101호").build())
                 .endLocation(LocationDetail.builder().address("부산 해운대구 센텀로 7").detailAddress("202호").build())
                 .build();
+        estimate.addImage(Image.builder().imageUrl(PHOTO).build());
         estimate.addEstimateItem(EstimateItem.builder().estimate(estimate)
                 .category(type.getCategory()).type(type).quantity(quantity).build());
         return estimates.save(estimate).getId();
