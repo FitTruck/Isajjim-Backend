@@ -26,7 +26,7 @@ public class HttpCookieOAuth2AuthorizationRequestRepository
 
     static final String COOKIE = "__Host-isajjim-oauth";
     static final String REDIRECT = HttpCookieOAuth2AuthorizationRequestRepository.class.getName() + ".redirect";
-    private static final Duration VALIDITY = Duration.ofMinutes(3);
+    private static final Duration VALIDITY = Duration.ofMinutes(10);
     private static final String PREFIX = "auth:oauth:";
 
     private final StringRedisTemplate redis;

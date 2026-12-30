@@ -11,6 +11,7 @@ import kr.co.isajjim.domains.user.persistence.repository.UserRepository;
 import kr.co.isajjim.global.security.constant.SocialProvider;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -140,5 +141,14 @@ class OAuthLoginIntegrationTest {
                 users.deleteById(user.getId());
             });
         }
+    }
+
+    @DisplayName("로그인 제한 시간이 지나면 한글이 깨지지 않는 오류로 알린다.")
+    @Test
+    void expiredLoginReturnsReadableError() throws Exception {
+        mvc.perform(get("/login/oauth2/code/google").secure(true).param("state", "expired").param("code", "test"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType("application/json;charset=UTF-8"))
+                .andExpect(jsonPath("$.code").value("AUTH-002"));
     }
 }

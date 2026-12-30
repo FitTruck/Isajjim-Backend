@@ -16,6 +16,8 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.Map;
 
+import static kr.co.isajjim.global.common.Constants.CHARACTER_ENCODING;
+
 @Component
 @RequiredArgsConstructor
 public class OAuth2ResponseHandler {
@@ -29,6 +31,7 @@ public class OAuth2ResponseHandler {
         String destination = (String) request.getAttribute(HttpCookieOAuth2AuthorizationRequestRepository.REDIRECT);
         if (destination == null) {
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.setCharacterEncoding(CHARACTER_ENCODING);
             response.setStatus(statusOnJson);
             mapper.writeValue(response.getOutputStream(), jsonBody);
             return;
