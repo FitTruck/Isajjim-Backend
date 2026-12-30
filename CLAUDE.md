@@ -8,6 +8,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 스택: Spring Boot 4.1 (Java 17), Spring Data JPA, Spring Security + OAuth2(카카오/구글/네이버), JWT, Spring WebSocket(STOMP), Redis(Spring Data Redis), MySQL(테스트는 H2), Firebase Admin(푸시 알림), AWS S3, Google Gemini, springdoc-openapi.
 
+## 필수 규칙
+
+- 코드를 수정하고 PR을 올릴 때는 항상 아래 `docs/CODE_CONVENTION.md`, `docs/GIT_CONVENTION.md` 규칙을 따른다. PR을 올리기 전에 바뀐 코드가 규칙에 맞는지 확인한다.
+
+@docs/CODE_CONVENTION.md
+
 ## 빌드 & 실행
 
 ```bash
