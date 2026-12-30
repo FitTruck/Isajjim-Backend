@@ -138,7 +138,7 @@ class OAuthRedisIntegrationTest {
         var response = new MockHttpServletResponse();
         repository.saveAuthorizationRequest(auth, start, response);
         String header = response.getHeader("Set-Cookie");
-        assertThat(header).contains("Secure", "HttpOnly", "SameSite=Lax", "Max-Age=180")
+        assertThat(header).contains("Secure", "HttpOnly", "SameSite=Lax", "Max-Age=600")
                 .doesNotContain("private-pkce", "random-state", destination);
         String value = header.substring(header.indexOf('=') + 1, header.indexOf(';'));
         var callback = new MockHttpServletRequest();
