@@ -30,10 +30,10 @@ public record LocationDetailRequest(
         BuildingType buildingType,
 
         @Schema(
-                description = "집 평수",
-                example = "UNDER_10"
+                description = "집 평수 (모르면 null)",
+                example = "UNDER_10",
+                nullable = true
         )
-        @NotNull
         RoomSize roomSize,
 
         @Schema(
@@ -44,10 +44,10 @@ public record LocationDetailRequest(
         Floor floor,
 
         @Schema(
-                description = "엘리베이터",
-                example = "true"
+                description = "엘리베이터 (모르면 null)",
+                example = "true",
+                nullable = true
         )
-        @NotNull
         Boolean elevator,
 
         @Schema(
@@ -79,10 +79,10 @@ public record LocationDetailRequest(
         Boolean groundStair,
 
         @Schema(
-                description = "주차",
-                example = "true"
+                description = "주차 (모르면 null)",
+                example = "true",
+                nullable = true
         )
-        @NotNull
         Boolean parking
 ) {
 }
