@@ -10,6 +10,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.security.constant.SocialProvider;
+import kr.co.isajjim.global.security.properties.apple.AppleOidcProperties;
 import kr.co.isajjim.global.security.properties.google.GoogleOidcProperties;
 import kr.co.isajjim.global.security.properties.kakao.KakaoOidcProperties;
 import org.junit.jupiter.api.BeforeAll;
@@ -33,6 +34,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 class OAuthOidcHelperTest {
     private static final String ISSUER = "https://identity.example.invalid";
     private static final String KAKAO_ISSUER = "https://kakao.example.invalid";
+    private static final String APPLE_ISSUER = "https://apple.example.invalid";
     private static final String KEYS = ISSUER + "/keys";
     private static RSAKey signingKey;
     private OAuthOidcHelper oidc;
@@ -49,7 +51,8 @@ class OAuthOidcHelperTest {
         server = MockRestServiceServer.bindTo(http).build();
         oidc = new OAuthOidcHelper(
                 new KakaoOidcProperties(KEYS, "other-client", KAKAO_ISSUER, List.of("customer-app", "partner-app")),
-                new GoogleOidcProperties(KEYS, "client", "unused", ISSUER), http);
+                new GoogleOidcProperties(KEYS, "client", "unused", ISSUER),
+                new AppleOidcProperties(KEYS, APPLE_ISSUER, List.of("com.isajjim", "com.isajjim.partner"), "", "", ""), http);
     }
 
     @DisplayName("서명이 올바른 ID 토큰은 통과하고, 공개 키는 재사용한다.")
@@ -76,6 +79,20 @@ class OAuthOidcHelperTest {
             assertThatThrownBy(() -> oidc.getPayload(SocialProvider.KAKAO, token))
                     .extracting("responseCode").isEqualTo(ResponseCode.INVALID_JWT_TOKEN);
         }
+    }
+
+    @DisplayName("사용자앱과 업체앱에서 받은 Apple ID 토큰은 통과하고, 다른 앱에서 받은 토큰은 거부한다.")
+    @Test
+    void acceptsOnlyOurAppleApps() throws Exception {
+        server.expect(ExpectedCount.manyTimes(), requestTo(KEYS))
+                .andRespond(withSuccess(jwks(), MediaType.APPLICATION_JSON));
+        for (String bundleId : List.of("com.isajjim", "com.isajjim.partner")) {
+            String token = sign(claims().issuer(APPLE_ISSUER).audience(bundleId), signingKey);
+            assertThat(oidc.getPayload(SocialProvider.APPLE, token).aud()).isEqualTo(bundleId);
+        }
+        String token = sign(claims().issuer(APPLE_ISSUER).audience("com.other"), signingKey);
+        assertThatThrownBy(() -> oidc.getPayload(SocialProvider.APPLE, token))
+                .extracting("responseCode").isEqualTo(ResponseCode.INVALID_JWT_TOKEN);
     }
 
     @DisplayName("신뢰할 수 없는 서명이나 잘못된 클레임을 가진 ID 토큰은 거부한다.")

@@ -71,6 +71,7 @@ import kr.co.isajjim.global.llm.LlmProvider;
 import kr.co.isajjim.global.security.constant.SocialProvider;
 import kr.co.isajjim.global.sse.SseProvider;
 import kr.co.isajjim.infra.s3.domain.service.S3Service;
+import kr.co.isajjim.global.security.client.apple.AppleAuthClient;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -145,6 +146,7 @@ class QuoteWorkflowTest {
     @Autowired private TransactionTemplate transactions;
     @Autowired private ApplicationEvents events;
     @MockitoBean private EstimateNotificationService estimateNotifications;
+    @MockitoBean private AppleAuthClient apple;
     @MockitoBean private EstimateAnalysisService analysis;
     @MockitoBean private FurnitureService furniture;
     @MockitoBean private LlmProvider llm;

@@ -20,6 +20,7 @@ import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.domains.user.persistence.repository.UserRepository;
 import kr.co.isajjim.global.security.auth.CustomUserDetails;
 import kr.co.isajjim.global.security.constant.SocialProvider;
+import kr.co.isajjim.global.security.client.apple.AppleAuthClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -61,6 +62,7 @@ class NotificationIntegrationTest {
     @Autowired private ChatUseCase chats;
     @Autowired private ChatService chatService;
     @MockitoBean private RefreshTokenService sessions;
+    @MockitoBean private AppleAuthClient apple;
     @MockitoBean private FirebaseApp firebase;
     @MockitoBean private Client gemini;
 

@@ -100,7 +100,7 @@ class OAuthLoginIntegrationTest {
 
     @DisplayName("웹 소셜 로그인은 state를 요청한 브라우저에 묶고, 소셜 토큰을 암호화해 저장한다.")
     @ParameterizedTest
-    @EnumSource(SocialProvider.class)
+    @EnumSource(value = SocialProvider.class, names = "APPLE", mode = EnumSource.Mode.EXCLUDE) // Apple은 앱에서만 로그인한다.
     void loginBindsStateToBrowserAndEncryptsProviderToken(SocialProvider social) throws Exception {
         String id = social.getRegistrationId();
         var start = mvc.perform(get("/oauth2/authorization/" + id).secure(true).param("redirect_uri", RETURN_URL))
