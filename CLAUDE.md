@@ -31,7 +31,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## CI/CD
 
-`.github/workflows/ci.yml`, `cd.yml`, `cloudbuild.yaml`, `Dockerfile` 참고.
+`.github/workflows/ci.yml`, `cd.yml`, `Dockerfile` 참고.
 
 ## 아키텍처
 

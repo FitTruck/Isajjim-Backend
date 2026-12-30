@@ -27,7 +27,7 @@ ISAJJIM_REDIS_TEST_PORT=16379 ./gradlew test
 
 1. `cp .env.example .env`로 환경 파일을 만들고 개발용 자격 증명을 채웁니다. 기존 데이터가 있으면 [업그레이드 순서](./RUNBOOK.md#4-mysql-이관)를 먼저 확인합니다.
 2. PC에서 직접 실행하려면 `SPRING_PROFILES_ACTIVE=local`로 바꾸고 MySQL 8과 Redis 6.2 이상의 접속 정보를 `LOCAL_DB_*`, `LOCAL_REDIS_*`에 설정합니다. 기본 예시의 `dev`는 `DEV_DB_*`와 `DEV_REDIS_*`를 사용합니다. `local`은 스키마를 자동으로 갱신하므로 전용 개발 DB를 사용합니다. `dev`는 기존 스키마를 검증합니다.
-3. Firebase 서비스 계정을 `configs/firebaseKey.json`에 두거나 권한을 부여한 환경에서 `INFRA_FIREBASE_USE_ADC=true`를 설정합니다. 사진을 실제로 분석하지 않고 개발할 때는 `AI_MODE=mock`을 설정합니다. 이 경우 고정된 테스트 가구가 반환됩니다. `AI_MODE=gemini`로 실행하거나 전체 테스트를 돌리는 컴퓨터가 리눅스이면 `libgtk2.0-0t64` 패키지가 필요합니다.
+3. Firebase 서비스 계정을 `configs/firebaseKey.json`에 둡니다. 사진을 실제로 분석하지 않고 개발할 때는 `AI_MODE=mock`을 설정합니다. 이 경우 고정된 테스트 가구가 반환됩니다. `AI_MODE=gemini`로 실행하거나 전체 테스트를 돌리는 컴퓨터가 리눅스이면 `libgtk2.0-0t64` 패키지가 필요합니다.
 4. IntelliJ의 EnvFile 플러그인 등으로 환경 변수를 실행 프로세스에 전달합니다. Gradle은 `.env`를 자동으로 읽지 않습니다. 환경 변수를 전달한 뒤 `./gradlew bootRun`으로 시작합니다.
 5. 로컬 [Swagger UI](http://localhost:8080/swagger-ui/index.html)에서 API를 확인합니다. `GET /api/health`가 200을 반환하려면 DB와 Redis에 모두 연결되어야 합니다.
 
@@ -64,7 +64,7 @@ git push origin feat/mail-function
 
 **`dev` 푸시 전에 [배포 전 필수 사항](RUNBOOK.md)을 완료합니다.** 웹·AI 호환 패치는 자동으로 적용되지 않습니다. DB 스키마 변경은 Flyway가 적용합니다.
 
-아래는 GitHub Actions의 배포 흐름입니다. [Cloud Build와 단일 VM 배포](RUNBOOK.md#cloud-build와-단일-vm)는 별도의 설정을 사용합니다.
+아래는 GitHub Actions의 배포 흐름입니다.
 
 - `ci.yml`은 대상 커밋을 체크아웃하고 릴리스 태그의 main 포함 여부를 검사합니다. JDK 17과 테스트용 Redis로 빌드한 뒤 멀티플랫폼 이미지를 GHCR에 올리고 다이제스트를 전달합니다.
 - `cd.yml`은 `dev` 브랜치 또는 `v*.*.*` 태그를 푸시할 때 시작합니다.
