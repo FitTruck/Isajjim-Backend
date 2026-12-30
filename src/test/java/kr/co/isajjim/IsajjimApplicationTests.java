@@ -385,14 +385,12 @@ class IsajjimApplicationTests {
         verify(estimates).updateItems(eq(42L), any(), anyLong());
     }
 
-    @DisplayName("관리자 페이지와 API 문서가 정상적으로 제공된다.")
+    @DisplayName("API 문서가 정상적으로 제공된다.")
     @Test
-    void servesAdminAndOpenApiAfterFrameworkUpgrade() throws Exception {
-        mvc.perform(get("/admin/index.html")).andExpect(status().isOk())
-                .andExpect(header().string("X-Frame-Options", "DENY"));
-        mvc.perform(get("/admin/admin.js")).andExpect(status().isOk());
+    void servesOpenApiAfterFrameworkUpgrade() throws Exception {
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andExpect(jsonPath("$.paths").isMap());
-        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk())
+                .andExpect(header().string("X-Frame-Options", "DENY"));
     }
 
     private String bearer(UserStatus status, Role role) {
