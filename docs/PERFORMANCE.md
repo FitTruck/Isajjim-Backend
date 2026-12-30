@@ -38,7 +38,7 @@
 - [기본 빌드](../build.gradle)에서 미사용 Redisson, Firebase Storage·Firestore, AWS 비동기 HTTP 전송 모듈과 사용하지 않는 Cloud SQL 소켓 팩터리를 제외했다.
 - [dev 프로필](../src/main/resources/application-dev.yml)은 [Spring Data의 지연 초기화](https://docs.spring.io/spring-data/jpa/reference/repositories/create-instances.html)를 사용해 JPA와 다른 빈을 병렬로 준비한다. [S3 삭제 클라이언트](../src/main/java/kr/co/isajjim/global/config/s3/S3Config.java)는 처음 사용할 때 생성한다.
 - [분석과 알림 작업](../src/main/java/kr/co/isajjim/global/config/async/AsyncConfig.java)을 분리했다. 최대 스레드 수와 대기열 크기는 분석 12개·64건, 알림 8개·128건이다. AI 요청과 결제사 응답을 기다리는 동안 DB 잠금을 유지하지 않는다. 이 변경의 동시 처리량은 별도로 측정하지 않았다.
-- [채팅과 기기 토큰 인덱스 3개](mysql-upgrade.sql)를 추가했다. 인덱스에 따른 채팅·푸시 성능 변화는 따로 측정하지 않았다.
+- [채팅과 기기 토큰 인덱스 3개](https://github.com/FitTruck/Isajjim-Backend/blob/d9fa9a0/docs/mysql-upgrade.sql)를 추가했다. 인덱스에 따른 채팅·푸시 성능 변화는 따로 측정하지 않았다.
 
 ## 측정 방법과 재현
 

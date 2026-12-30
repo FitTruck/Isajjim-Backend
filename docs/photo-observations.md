@@ -26,7 +26,7 @@
 
 ## 적용 순서
 
-1. 기존 MySQL 8 스키마에는 [변경 SQL](photo-observations.sql)을 적용한다. `furniture.evidence`는 nullable TEXT다. `label`이 ENUM이면 기존 순서와 NULL 허용 여부, 기본값, 문자 집합, 정렬 규칙과 주석을 보존하고 `CLOTHING`을 끝에 추가한다. VARCHAR는 그대로 둔다. MySQL DDL은 자동 커밋된다.
+1. 기존 MySQL 8 스키마에는 [변경 SQL](https://github.com/FitTruck/Isajjim-Backend/blob/d9fa9a0/docs/photo-observations.sql)을 적용한다. `furniture.evidence`는 nullable TEXT다. `label`이 ENUM이면 기존 순서와 NULL 허용 여부, 기본값, 문자 집합, 정렬 규칙과 주석을 보존하고 `CLOTHING`을 끝에 추가한다. VARCHAR는 그대로 둔다. MySQL DDL은 자동 커밋된다.
 2. 새 필드를 받는 백엔드와 사진별 기록을 표시하는 앱을 먼저 적용한다. 구형 AI의 콜백도 처리할 수 있다.
 3. AI에 사진 연결 기능을 적용한다. 의류 기능은 앱이 해당 추정량을 지원할 때만 선택적으로 켠다. 모델 파일은 서버 저장소에 포함하지 않는다.
 

@@ -61,7 +61,7 @@ git -C ../Isajjim-AI apply --check "$PWD/docs/ai-internal-token.patch"
 
 **스키마 변경은 앱이 시작될 때 [Flyway](FLYWAY_MIGRATION_GUIDE.md)가 적용한다.** 아래 항목은 Flyway가 포함된 버전을 처음 배포할 때만 확인한다. 이후에는 배포 전 백업만 한다.
 
-- [ ] **기존 DB**에서는 결제·환불과 다른 쓰기를 중단하고 진행 중인 요청을 마친다. 백업과 복원 가능 여부를 확인한다. Flyway는 기존 DB가 V1과 같은 상태라고 보고 이력만 남기므로, Flyway 도입 전의 SQL이 모두 반영되어 있어야 한다. [이관 SQL](mysql-upgrade.sql), [업체 앱 SQL](partner-app.sql), [알림 SQL](notification.sql), [사진 관측 SQL](photo-observations.sql) 중 반영하지 않은 변경이 있으면 먼저 적용한다. 테이블이나 컬럼이 없으면 앱이 시작되지 않는다.
+- [ ] **기존 DB**에서는 결제·환불과 다른 쓰기를 중단하고 진행 중인 요청을 마친다. 백업과 복원 가능 여부를 확인한다. Flyway는 기존 DB가 V1과 같은 상태라고 보고 이력만 남기므로, Flyway 도입 전의 SQL이 모두 반영되어 있어야 한다. [이관 SQL](https://github.com/FitTruck/Isajjim-Backend/blob/d9fa9a0/docs/mysql-upgrade.sql), [업체 앱 SQL](https://github.com/FitTruck/Isajjim-Backend/blob/d9fa9a0/docs/partner-app.sql), [알림 SQL](https://github.com/FitTruck/Isajjim-Backend/blob/d9fa9a0/docs/notification.sql), [사진 관측 SQL](https://github.com/FitTruck/Isajjim-Backend/blob/d9fa9a0/docs/photo-observations.sql) 중 반영하지 않은 변경이 있으면 먼저 적용한다. 테이블이나 컬럼이 없으면 앱이 시작되지 않는다.
 - [ ] **반영하지 않은 변경만 한 번 적용한다.** MySQL DDL은 문장별로 커밋된다. 중간 실패 시 아래 조회로 반영된 항목부터 확인한다. 전체 파일을 다시 실행하지 않는다.
 - [ ] **빈 DB**에는 위 SQL을 적용하지 않는다. 첫 배포에서 Flyway가 모든 테이블을 만든다. `SPRING_JPA_HIBERNATE_DDL_AUTO`는 설정하지 않고 `dev` 프로필의 `validate`를 유지한다. `local` 프로필은 Hibernate가 스키마를 갱신하므로 운영 DB에 연결하지 않는다.
 
