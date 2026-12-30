@@ -5,8 +5,8 @@ import kr.co.isajjim.domains.estimate.persistence.entity.Estimate;
 import kr.co.isajjim.domains.payment.domain.service.MovingPaymentService;
 import kr.co.isajjim.domains.payment.persistence.entity.MovingPayment;
 import kr.co.isajjim.domains.quote.application.mapper.QuoteMapper;
+import kr.co.isajjim.domains.quote.application.request.CustomerQuoteCancelRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeAnswerRequest;
-import kr.co.isajjim.domains.quote.application.request.QuoteCancelRequest;
 import kr.co.isajjim.domains.quote.application.request.QuoteSelectRequest;
 import kr.co.isajjim.domains.quote.application.response.QuoteRequestResponse;
 import kr.co.isajjim.domains.quote.domain.constant.CanceledBy;
@@ -108,8 +108,9 @@ public class CustomerQuoteUseCase {
     }
 
     @Transactional
-    public QuoteRequestResponse cancel(Long quoteRequestId, Long customerId, QuoteCancelRequest body) {
+    public QuoteRequestResponse cancel(Long quoteRequestId, Long customerId, CustomerQuoteCancelRequest body) {
         QuoteRequest request = quoteService.getForCustomerUpdate(quoteRequestId, customerId);
+        quoteService.validateExpectedStatus(request, body.expectedStatus());
         List<PartnerQuote> quotes = quoteService.getQuotes(quoteRequestId);
         List<Long> partnerIds = quoteService.cancelRequest(request, quotes, CanceledBy.CUSTOMER, body.reason());
         quoteNotifier.notify(partnerIds, QuoteNotificationType.CANCELED_BY_CUSTOMER, request, "고객이 이사를 취소했습니다.");

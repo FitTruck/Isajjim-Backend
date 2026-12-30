@@ -1,8 +1,8 @@
 package kr.co.isajjim.domains.quote.presentation.controller;
 
 import jakarta.validation.Valid;
+import kr.co.isajjim.domains.quote.application.request.CustomerQuoteCancelRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeAnswerRequest;
-import kr.co.isajjim.domains.quote.application.request.QuoteCancelRequest;
 import kr.co.isajjim.domains.quote.application.request.QuoteSelectRequest;
 import kr.co.isajjim.domains.quote.application.response.QuoteRequestResponse;
 import kr.co.isajjim.domains.quote.application.usecase.CustomerQuoteUseCase;
@@ -81,7 +81,7 @@ public class CustomerQuoteController implements CustomerQuoteApi {
     @PostMapping("/quote-requests/{quoteRequestId}/cancel")
     public ResponseEntity<ApiResponse<QuoteRequestResponse>> cancelQuoteRequest(
             @PathVariable Long quoteRequestId,
-            @RequestBody @Valid QuoteCancelRequest request,
+            @RequestBody @Valid CustomerQuoteCancelRequest request,
             @AuthenticationPrincipal CustomUserDetails user
     ) {
         QuoteRequestResponse response = customerQuoteUseCase.cancel(quoteRequestId, user.getUserId(), request);

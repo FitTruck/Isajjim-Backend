@@ -28,6 +28,7 @@ import kr.co.isajjim.domains.estimate.persistence.repository.EstimateRepository;
 import kr.co.isajjim.domains.furniture.domain.service.FurnitureService;
 import kr.co.isajjim.domains.image.persistence.entity.Image;
 import kr.co.isajjim.domains.notification.domain.service.NotificationService;
+import kr.co.isajjim.domains.quote.application.request.CustomerQuoteCancelRequest;
 import kr.co.isajjim.domains.quote.application.request.PartnerQuoteSendRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeAnswerRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeRequest;
@@ -99,12 +100,15 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
@@ -394,7 +398,7 @@ class QuoteWorkflowTest {
         Long anotherCustomer = createUser("다른 고객");
         assertCode(() -> partners.get(id, stranger), ResponseCode.NOT_FOUND_QUOTE_REQUEST);
         assertCode(() -> customers.get(id, anotherCustomer), ResponseCode.NOT_FOUND_QUOTE_REQUEST);
-        assertCode(() -> customers.cancel(id, anotherCustomer, new QuoteCancelRequest("x")), ResponseCode.NOT_FOUND_QUOTE_REQUEST);
+        assertCode(() -> customers.cancel(id, anotherCustomer, new CustomerQuoteCancelRequest("x", null)), ResponseCode.NOT_FOUND_QUOTE_REQUEST);
     }
 
     @DisplayName("요청한 견적서는 고치거나 다시 요청할 수 없고, 취소하면 둘 다 할 수 있다.")
@@ -408,7 +412,7 @@ class QuoteWorkflowTest {
 
         assertCode(() -> estimateUseCase.updateItems(estimateId, update, customer), ResponseCode.ESTIMATE_LOCKED);
         assertCode(() -> customers.create(estimateId, customer), ResponseCode.DUPLICATE_QUOTE_REQUEST);
-        customers.cancel(id, customer, new QuoteCancelRequest("날짜 변경"));
+        customers.cancel(id, customer, new CustomerQuoteCancelRequest("날짜 변경", null));
         assertThat(partners.get(id, partner).request().status()).isEqualTo(PartnerQuoteStatus.CLOSED);
 
         estimateUseCase.updateItems(estimateId, update, customer);
@@ -416,6 +420,57 @@ class QuoteWorkflowTest {
         assertThat(customers.getList(customer, estimateId, PAGE).getContent()).extracting("status")
                 .containsExactly(QuoteRequestStatus.OPEN, QuoteRequestStatus.CANCELED);
         assertThat(customers.getList(customer, estimateId + 1, PAGE)).isEmpty();
+    }
+
+    @DisplayName("고객이 화면에서 본 상태와 다르면 취소하지 않고, 같거나 보내지 않으면 취소한다.")
+    @Test
+    void cancelsOnlyInTheExpectedStatus() {
+        Long partner = createPartner("업체");
+        var expectsOpen = new CustomerQuoteCancelRequest("마음이 바뀜", QuoteRequestStatus.OPEN);
+
+        Long reservedId = reserve(partner);
+        assertCode(() -> customers.cancel(reservedId, customer, expectsOpen), ResponseCode.INVALID_QUOTE_STATUS);
+        assertThat(customers.get(reservedId, customer).status()).isEqualTo(QuoteRequestStatus.RESERVED);
+        assertThat(partners.get(reservedId, partner).request().status()).isEqualTo(PartnerQuoteStatus.SELECTED);
+        assertThat(events.stream(QuoteNotificationEvent.class).map(QuoteNotificationEvent::type))
+                .doesNotContain(QuoteNotificationType.CANCELED_BY_CUSTOMER);
+        var expectsReserved = new CustomerQuoteCancelRequest("날짜 변경", QuoteRequestStatus.RESERVED);
+        assertThat(customers.cancel(reservedId, customer, expectsReserved).status()).isEqualTo(QuoteRequestStatus.CANCELED);
+
+        Long openId = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
+        assertCode(() -> customers.cancel(openId, customer, expectsReserved), ResponseCode.INVALID_QUOTE_STATUS);
+        assertThat(customers.cancel(openId, customer, expectsOpen).status()).isEqualTo(QuoteRequestStatus.CANCELED);
+
+        Long legacyId = reserve(partner);
+        assertThat(customers.cancel(legacyId, customer, new CustomerQuoteCancelRequest("이전 앱", null)).status())
+                .isEqualTo(QuoteRequestStatus.CANCELED);
+    }
+
+    @DisplayName("다른 기기의 업체 선택이 끝나기 전에 취소를 보내도 방금 확정된 예약은 취소하지 않는다.")
+    @Test
+    void keepsReservationMadeWhileCancelWaits() throws Exception {
+        Long partner = createPartner("업체");
+        Long id = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
+        partners.send(id, partner, new PartnerQuoteSendRequest(400_000L, null));
+        QuoteSelectRequest selection = select(customers.get(id, customer), partner, 400_000L);
+
+        var started = new CountDownLatch(1);
+        CompletableFuture<QuoteRequestResponse> cancel = transactions.execute(status -> {
+            customers.select(id, customer, selection);
+            var waiting = CompletableFuture.supplyAsync(() -> {
+                started.countDown();
+                return customers.cancel(id, customer,
+                        new CustomerQuoteCancelRequest("마음이 바뀜", QuoteRequestStatus.OPEN));
+            });
+            assertThatCode(() -> assertThat(started.await(10, TimeUnit.SECONDS)).isTrue()).doesNotThrowAnyException();
+            // 선택을 저장하기 전까지 취소는 잠금을 기다린다.
+            assertThatThrownBy(() -> waiting.get(300, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            return waiting;
+        });
+
+        assertThatThrownBy(() -> cancel.get(10, TimeUnit.SECONDS)).cause()
+                .extracting("responseCode").isEqualTo(ResponseCode.INVALID_QUOTE_STATUS);
+        assertThat(customers.get(id, customer).status()).isEqualTo(QuoteRequestStatus.RESERVED);
     }
 
     @DisplayName("필요한 정보가 없거나, 이사가 당일이거나, 하루 한도를 넘으면 요청할 수 없다.")
@@ -430,7 +485,7 @@ class QuoteWorkflowTest {
 
         for (int i = 0; i < 10; i++) {
             Long id = customers.create(owned, customer).quoteRequestId();
-            customers.cancel(id, customer, new QuoteCancelRequest("다시"));
+            customers.cancel(id, customer, new CustomerQuoteCancelRequest("다시", null));
         }
         assertCode(() -> customers.create(owned, customer), ResponseCode.DAILY_QUOTE_REQUEST_LIMIT);
     }

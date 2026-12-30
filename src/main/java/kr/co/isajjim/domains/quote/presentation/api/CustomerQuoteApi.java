@@ -4,8 +4,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import kr.co.isajjim.domains.quote.application.request.CustomerQuoteCancelRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeAnswerRequest;
-import kr.co.isajjim.domains.quote.application.request.QuoteCancelRequest;
 import kr.co.isajjim.domains.quote.application.request.QuoteSelectRequest;
 import kr.co.isajjim.domains.quote.application.response.QuoteRequestResponse;
 import kr.co.isajjim.global.annotation.swagger.*;
@@ -134,7 +134,7 @@ public interface CustomerQuoteApi {
 
     @Operation(
             summary = "견적 요청 또는 예약 취소",
-            description = "업체를 고르기 전의 요청과 예약된 이사를 취소합니다. 낸 돈은 모두 환불합니다. 예약은 이사 전날까지 취소할 수 있습니다. 취소하면 견적서를 고쳐 다시 요청할 수 있습니다."
+            description = "업체를 고르기 전의 요청과 예약된 이사를 취소합니다. 낸 돈은 모두 환불합니다. 예약은 이사 전날까지 취소할 수 있습니다. expectedStatus를 보내면 현재 상태가 다를 때 취소하지 않고 QUOTE-008을 돌려줍니다. 취소하면 견적서를 고쳐 다시 요청할 수 있습니다."
     )
     @ApiResponseExplanations(
             success = @ApiSuccessResponseExplanation(
@@ -150,7 +150,7 @@ public interface CustomerQuoteApi {
     )
     ResponseEntity<ApiResponse<QuoteRequestResponse>> cancelQuoteRequest(
             @PathVariable Long quoteRequestId,
-            @RequestBody @Valid QuoteCancelRequest request,
+            @RequestBody @Valid CustomerQuoteCancelRequest request,
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails user
     );
 

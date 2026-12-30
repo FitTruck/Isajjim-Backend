@@ -230,6 +230,13 @@ public class QuoteService {
         return closeAwaiting(quotes);
     }
 
+    // 요청을 잠근 상태에서 호출해야 한다. 기대한 상태를 보내지 않는 이전 앱은 확인하지 않는다.
+    public void validateExpectedStatus(QuoteRequest request, QuoteRequestStatus expected) {
+        if (expected != null && request.getStatus() != expected) {
+            throw new BaseException(ResponseCode.INVALID_QUOTE_STATUS);
+        }
+    }
+
     // 취소를 알려야 하는 업체의 ID를 돌려준다.
     public List<Long> cancelRequest(QuoteRequest request, List<PartnerQuote> quotes, CanceledBy by, String reason) {
         if (request.isReserved()) {

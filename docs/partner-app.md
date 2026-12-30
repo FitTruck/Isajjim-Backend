@@ -34,7 +34,7 @@
 | 이사 비용 결제 | `POST /api/v1/quote-requests/{id}/payments`, 이어서 `.../payments/confirm` |
 | 금액 변경에 답하기 | `POST /api/v1/quote-requests/{id}/price-change/answer` |
 | 업체와 채팅 | `POST /api/v1/chat/rooms`에 견적의 `partnerId`를 `targetId`로 전달 |
-| 취소, 이사 완료 | `POST /api/v1/quote-requests/{id}/cancel`, `POST /api/v1/quote-requests/{id}/complete` |
+| 취소, 이사 완료 | `POST /api/v1/quote-requests/{id}/cancel`(화면에서 본 상태를 `expectedStatus`로 보내면 그사이 바뀐 요청은 취소하지 않고 `QUOTE-008`), `POST /api/v1/quote-requests/{id}/complete` |
 
 관리자는 `GET /api/v1/admin/settlements`로 정산할 내역과 계좌를 보고, `POST /api/v1/admin/settlements/{id}/paid`로 지급 완료를 표시한다. 고객이 완료를 누르지 않거나 업체가 오지 않은 예약은 `POST /api/v1/admin/quote-requests/{id}/complete` 또는 `/cancel`로 처리한다.
 
