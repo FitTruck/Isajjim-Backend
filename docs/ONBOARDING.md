@@ -62,7 +62,7 @@ git push origin feat/mail-function
 
 ## 3. 배포 전략
 
-**`dev` 푸시 전에 [배포 전 필수 사항](RUNBOOK.md)을 완료합니다.** 웹·AI 호환 패치와 DB 이관은 자동으로 수행되지 않습니다.
+**`dev` 푸시 전에 [배포 전 필수 사항](RUNBOOK.md)을 완료합니다.** 웹·AI 호환 패치는 자동으로 적용되지 않습니다. DB 스키마 변경은 Flyway가 적용합니다.
 
 아래는 GitHub Actions의 배포 흐름입니다. [Cloud Build와 단일 VM 배포](RUNBOOK.md#cloud-build와-단일-vm)는 별도의 설정을 사용합니다.
 
