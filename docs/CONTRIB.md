@@ -47,7 +47,7 @@ Gradle 테스트 JVM에 다음 시스템 속성을 별도 초기화 스크립트
 | `OAUTH2_LEGACY_WEB_QUERY` | 기본 `false`. 구버전 웹과 함께 쓸 때만 임시로 `true`로 바꾼다. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` | 각 제공자에 등록한 OAuth 클라이언트 ID와 비밀 값 |
 | `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `KAKAO_ADMIN_KEY` | 카카오 로그인 클라이언트 ID와 비밀 값, 연결 해제에 쓰는 관리자 키 |
-| `KAKAO_NATIVE_APP_KEYS` | 카카오톡 앱으로 로그인하는 사용자앱과 업체앱의 네이티브 앱 키. 선택. 쉼표로 구분한다. 공개 값이라 기본값이 `application.yml`에 있고, 다른 카카오 앱을 쓸 때만 바꾼다. |
+| `KAKAO_NATIVE_APP_KEYS` | 카카오톡 앱으로 로그인하는 사용자앱과 업체앱의 네이티브 앱 키. 쉼표로 구분한다. 비어 있으면 서버는 켜지지만 카카오톡 앱 로그인이 거부된다. 앱 안에 들어가는 공개 값이라 `.env.example`에 적어 두었다. |
 | `JWT_SECRET` | 독립적인 난수 서명 키. UTF-8 기준 최소 32바이트 |
 | `JWT_ACCESS_TOKEN_EXPIRATION_TIME`, `JWT_REFRESH_TOKEN_EXPIRATION_TIME` | 밀리초 단위 유효 기간. 예시는 각각 `900000`과 `604800000`이다. |
 | `JWT_REFRESH_TOKEN_REISSUE_LIMIT_DAYS` | 갱신 때 만료일도 연장하는 잔여 일수 기준. 예시는 2일이며 갱신 토큰은 매번 교체한다. |
