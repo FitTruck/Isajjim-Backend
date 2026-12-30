@@ -136,7 +136,8 @@ oauth2:
         jwks-uri: https://kauth.kakao.com/.well-known/jwks.json
         secret: ${KAKAO_SECRET:${KAKAO_CLIENT_ID}}
         issuer: https://kauth.kakao.com
-        native-app-keys: ${KAKAO_NATIVE_APP_KEYS:}
+        # 사용자앱과 업체앱의 네이티브 앱 키. 앱 안에 들어가는 공개 값이다.
+        native-app-keys: ${KAKAO_NATIVE_APP_KEYS:1a0f62adf1e054f3c2d447190948b668,6ecc3291c8ffa710a4f9a80e81c324fb}
 
 # DB 제약 위반에 포함될 수 있는 실제 입력값은 기록하지 않는다.
 logging:

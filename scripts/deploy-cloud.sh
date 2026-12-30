@@ -26,7 +26,6 @@ if ! [[ "$project" =~ ^[a-z0-9-]+$ && "$instance" =~ ^[a-z][a-z0-9-]*$ && "$inst
     exit 1
 fi
 
-# 카카오 네이티브 앱 키(사용자앱, 업체앱)는 앱 안에 들어가는 공개 값이라 비밀 값으로 다루지 않는다.
 env_file=$(mktemp)
 trap 'rm -f "$env_file"' EXIT
 cat > "$env_file" <<ENV
@@ -48,7 +47,6 @@ JWT_REFRESH_TOKEN_EXPIRATION_TIME=$refresh_ttl
 JWT_REFRESH_TOKEN_REISSUE_LIMIT_DAYS=$renew_days
 AWS_REGION=$region
 AWS_S3_BUCKET=$bucket
-KAKAO_NATIVE_APP_KEYS=1a0f62adf1e054f3c2d447190948b668,6ecc3291c8ffa710a4f9a80e81c324fb
 TOSS_SUCCESS_URL=${frontend%/}/partner/credits/charge/success
 TOSS_FAIL_URL=${frontend%/}/partner/credits/charge/fail
 ENV
