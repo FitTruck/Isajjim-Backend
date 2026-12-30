@@ -118,13 +118,8 @@ payment:
 
 oauth2:
   legacy-web-query: ${OAUTH2_LEGACY_WEB_QUERY:false}
-  allowed-redirect-uris:
-    - http://localhost:8081
-    - https://localhost:8081
-    - http://localhost:8080
-    - https://isajjim.kro.kr
-    - isajjim://oauth2/callback
-    - isajjim-partner://oauth2/callback
+  # 로그인 뒤 돌아갈 수 있는 주소. 쉼표로 구분한다.
+  allowed-redirect-uris: ${OAUTH2_ALLOWED_REDIRECT_URIS:http://localhost:8081,https://localhost:8081,http://localhost:8080,https://isajjim.kro.kr,isajjim://oauth2/callback,isajjim-partner://oauth2/callback}
   client:
     provider:
       google:

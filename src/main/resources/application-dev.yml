@@ -20,8 +20,4 @@ swagger:
   server-url: ${DEV_SWAGGER_URL}
 
 oauth2:
-  allowed-redirect-uris:
-    - ${FRONTEND_URL}
-    - ${DEV_BASE_URL}
-    - isajjim://oauth2/callback
-    - isajjim-partner://oauth2/callback
+  allowed-redirect-uris: ${OAUTH2_ALLOWED_REDIRECT_URIS:${FRONTEND_URL},${DEV_BASE_URL},isajjim://oauth2/callback,isajjim-partner://oauth2/callback}
