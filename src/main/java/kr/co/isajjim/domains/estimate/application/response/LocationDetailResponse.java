@@ -13,13 +13,13 @@ public record LocationDetailResponse(
         @Schema(description = "건물 유형", example = "APARTMENT")
         BuildingType buildingType,
 
-        @Schema(description = "방 크기", example = "BETWEEN_10_15")
+        @Schema(description = "방 크기 (고객이 모르면 생략)", example = "BETWEEN_10_15")
         RoomSize roomSize,
 
         @Schema(description = "층 수", example = "FL_3")
         Floor floor,
 
-        @Schema(description = "엘리베이터 유무", example = "true")
+        @Schema(description = "엘리베이터 유무 (고객이 모르면 생략)", example = "true")
         Boolean elevator,
 
         @Schema(description = "사다리차 필요 여부", example = "REQUIRED")
@@ -34,7 +34,7 @@ public record LocationDetailResponse(
         @Schema(description = "1층 계단 여부", example = "true")
         Boolean groundStair,
 
-        @Schema(description = "주차 가능 여부", example = "true")
+        @Schema(description = "주차 가능 여부 (고객이 모르면 생략)", example = "true")
         Boolean parking
 ) {
 }

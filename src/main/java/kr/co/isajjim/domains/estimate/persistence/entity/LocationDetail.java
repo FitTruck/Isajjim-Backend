@@ -77,17 +77,18 @@ public class LocationDetail extends BaseEntity {
     public void updateLocationDetail(
             LocationDetailRequest request
     ) {
+        // 평수, 엘리베이터, 주차는 null이 '모름'이라는 답이므로 이전 값을 남기지 않는다.
         this.address = (request.address() != null) ? request.address() : this.address;
         this.detailAddress = (request.detailAddress() != null) ? request.detailAddress() : this.detailAddress;
         this.buildingType = (request.buildingType() != null) ? request.buildingType() : this.buildingType;
-        this.roomSize = (request.roomSize() != null) ? request.roomSize() : this.roomSize;
+        this.roomSize = request.roomSize();
         this.floor = (request.floor() != null) ? request.floor() : this.floor;
-        this.elevator = (request.elevator() != null) ? request.elevator() : this.elevator;
+        this.elevator = request.elevator();
         this.ladderTruck = (request.ladderTruck() != null) ? request.ladderTruck() : this.ladderTruck;
         this.roomType = (request.roomType() != null) ? request.roomType() : this.roomType;
         this.duplex = (request.duplex() != null) ? request.duplex() : this.duplex;
         this.groundStair = (request.groundStair() != null) ? request.groundStair() : this.groundStair;
-        this.parking = (request.parking() != null) ? request.parking() : this.parking;
+        this.parking = request.parking();
     }
 
     @Override

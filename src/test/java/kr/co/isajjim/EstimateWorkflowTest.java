@@ -80,7 +80,7 @@ class EstimateWorkflowTest {
         assertThat(beans.getBean(S3Client.class).serviceName()).isEqualTo("s3");
     }
 
-    @DisplayName("업로드 URL 발급부터 AI 분석까지 이어지고, 견적서는 소유자만 수정할 수 있다.")
+    @DisplayName("업로드 URL 발급부터 AI 분석까지 이어지고, 견적서는 소유자만 수정하며 모르는 항목은 비워 둘 수 있다.")
     @Test
     void signedUploadToAnalysisAndOwnerOnlyUpdates() throws Exception {
         mvc.perform(get("/api/health")).andExpect(status().isOk());
@@ -131,6 +131,29 @@ class EstimateWorkflowTest {
                 .andExpect(jsonPath("$.data.images[0].furnitureList.length()").value(2));
         mvc.perform(get(ESTIMATES).header(AUTHORIZATION, owner))
                 .andExpect(jsonPath("$.data.items[0].images[0].imageUrl").value(signed(url)));
+
+        // 이미 답한 항목도 '모름'으로 바꿀 수 있다.
+        String unknown = """
+                {"startLocation":{"address":"test","buildingType":"APARTMENT",
+                 "roomSize":null,"floor":"FL_1","elevator":null,"ladderTruck":"NEED_CONFIRM",
+                 "roomType":"STUDIO","duplex":false,"groundStair":false,"parking":null}}
+                """;
+        mvc.perform(patch(detail).header(AUTHORIZATION, owner).contentType(APPLICATION_JSON).content(unknown))
+                .andExpect(status().isOk());
+        mvc.perform(get(detail).header(AUTHORIZATION, owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.startLocation.address").value("test"))
+                .andExpect(jsonPath("$.data.startLocation.roomSize").doesNotExist())
+                .andExpect(jsonPath("$.data.startLocation.elevator").doesNotExist())
+                .andExpect(jsonPath("$.data.startLocation.parking").doesNotExist());
+        mvc.perform(patch(detail).header(AUTHORIZATION, owner).contentType(APPLICATION_JSON)
+                        .content(unknown.replace("\"NEED_CONFIRM\"", "null")))
+                .andExpect(status().isBadRequest());
+        // 필드가 빠진 요청은 '모름'으로 저장하지 않고 거부한다.
+        for (String field : List.of("\"roomSize\":null,", "\"elevator\":null,", ",\"parking\":null")) {
+            mvc.perform(patch(detail).header(AUTHORIZATION, owner).contentType(APPLICATION_JSON)
+                            .content(unknown.replace(field, "")))
+                    .andExpect(status().isBadRequest());
+        }
         // 서명 주소는 응답에만 넣고 DB에는 원래 주소를 그대로 둔다.
         assertThat(estimates.findImages(userIds.get(0))).extracting("url").containsExactly(url);
         mvc.perform(get(ESTIMATES).header(AUTHORIZATION, other))
