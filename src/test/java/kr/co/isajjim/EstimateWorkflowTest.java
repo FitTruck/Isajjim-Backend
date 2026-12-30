@@ -148,6 +148,12 @@ class EstimateWorkflowTest {
         mvc.perform(patch(detail).header(AUTHORIZATION, owner).contentType(APPLICATION_JSON)
                         .content(unknown.replace("\"NEED_CONFIRM\"", "null")))
                 .andExpect(status().isBadRequest());
+        // 필드가 빠진 요청은 '모름'으로 저장하지 않고 거부한다.
+        for (String field : List.of("\"roomSize\":null,", "\"elevator\":null,", ",\"parking\":null")) {
+            mvc.perform(patch(detail).header(AUTHORIZATION, owner).contentType(APPLICATION_JSON)
+                            .content(unknown.replace(field, "")))
+                    .andExpect(status().isBadRequest());
+        }
         // 서명 주소는 응답에만 넣고 DB에는 원래 주소를 그대로 둔다.
         assertThat(estimates.findImages(userIds.get(0))).extracting("url").containsExactly(url);
         mvc.perform(get(ESTIMATES).header(AUTHORIZATION, other))
