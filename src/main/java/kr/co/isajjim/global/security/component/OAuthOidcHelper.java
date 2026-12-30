@@ -14,6 +14,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 @Component
@@ -45,12 +46,15 @@ public class OAuthOidcHelper {
         }
         try {
             Jwt jwt = client.decoder().decode(idToken);
-            String expected = client.properties().getSecret();
+            List<String> tokenAudiences = jwt.getAudience() == null ? List.of() : jwt.getAudience();
+            String audience = client.properties().getAudiences().stream()
+                    .filter(key -> StringUtils.hasText(key) && tokenAudiences.contains(key))
+                    .findFirst()
+                    .orElseThrow(() -> new BaseException(ResponseCode.INVALID_JWT_TOKEN));
             String authorizedParty = jwt.getClaimAsString("azp");
             Instant now = Instant.now();
-            if (!StringUtils.hasText(expected) || jwt.getAudience() == null || !jwt.getAudience().contains(expected)
-                    || (jwt.getAudience().size() > 1 && authorizedParty == null)
-                    || (authorizedParty != null && !expected.equals(authorizedParty))
+            if ((tokenAudiences.size() > 1 && authorizedParty == null)
+                    || (authorizedParty != null && !audience.equals(authorizedParty))
                     || !StringUtils.hasText(jwt.getSubject()) || jwt.getExpiresAt() == null
                     || !jwt.getExpiresAt().isAfter(now) || jwt.getIssuedAt() == null
                     || jwt.getIssuedAt().isAfter(now.plusSeconds(60))) {
@@ -60,7 +64,7 @@ public class OAuthOidcHelper {
             if (!StringUtils.hasText(name)) {
                 name = jwt.getClaimAsString("nickname");
             }
-            return new OidcPayload(client.properties().getIssuer(), expected, jwt.getSubject(),
+            return new OidcPayload(client.properties().getIssuer(), audience, jwt.getSubject(),
                     jwt.getClaimAsString("email"), StringUtils.hasText(name) ? name : "User");
         } catch (JwtException | IllegalArgumentException ex) {
             throw new BaseException(ResponseCode.INVALID_JWT_TOKEN);

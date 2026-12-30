@@ -118,13 +118,8 @@ payment:
 
 oauth2:
   legacy-web-query: ${OAUTH2_LEGACY_WEB_QUERY:false}
-  allowed-redirect-uris:
-    - http://localhost:8081
-    - https://localhost:8081
-    - http://localhost:8080
-    - https://isajjim.kro.kr
-    - isajjim://oauth2/callback
-    - isajjim-partner://oauth2/callback
+  # 로그인 뒤 돌아갈 수 있는 주소. 쉼표로 구분한다.
+  allowed-redirect-uris: ${OAUTH2_ALLOWED_REDIRECT_URIS:http://localhost:8081,https://localhost:8081,http://localhost:8080,https://isajjim.kro.kr,isajjim://oauth2/callback,isajjim-partner://oauth2/callback}
   client:
     provider:
       google:
@@ -136,6 +131,8 @@ oauth2:
         jwks-uri: https://kauth.kakao.com/.well-known/jwks.json
         secret: ${KAKAO_SECRET:${KAKAO_CLIENT_ID}}
         issuer: https://kauth.kakao.com
+        # 사용자앱과 업체앱의 네이티브 앱 키. 비어 있으면 카카오톡 앱 로그인만 거부한다.
+        native-app-keys: ${KAKAO_NATIVE_APP_KEYS:}
 
 # DB 제약 위반에 포함될 수 있는 실제 입력값은 기록하지 않는다.
 logging:
