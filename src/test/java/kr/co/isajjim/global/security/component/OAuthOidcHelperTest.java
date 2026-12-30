@@ -32,6 +32,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 class OAuthOidcHelperTest {
     private static final String ISSUER = "https://identity.example.invalid";
+    private static final String KAKAO_ISSUER = "https://kakao.example.invalid";
     private static final String KEYS = ISSUER + "/keys";
     private static RSAKey signingKey;
     private OAuthOidcHelper oidc;
@@ -47,7 +48,7 @@ class OAuthOidcHelperTest {
         var http = new RestTemplate();
         server = MockRestServiceServer.bindTo(http).build();
         oidc = new OAuthOidcHelper(
-                new KakaoOidcProperties(KEYS, "other-client", "https://kakao.example.invalid"),
+                new KakaoOidcProperties(KEYS, "other-client", KAKAO_ISSUER, List.of("customer-app", "partner-app")),
                 new GoogleOidcProperties(KEYS, "client", "unused", ISSUER), http);
     }
 
@@ -59,6 +60,22 @@ class OAuthOidcHelperTest {
         assertThat(oidc.getPayload(SocialProvider.GOOGLE, token).sub()).isEqualTo("subject");
         assertThat(oidc.getPayload(SocialProvider.GOOGLE, token).name()).isEqualTo("name");
         server.verify();
+    }
+
+    @DisplayName("웹, 사용자앱, 업체앱의 카카오 앱 키로 받은 ID 토큰은 통과하고, 등록하지 않은 앱 키로 받은 토큰은 거부한다.")
+    @Test
+    void acceptsOnlyRegisteredKakaoAppKeys() throws Exception {
+        server.expect(ExpectedCount.manyTimes(), requestTo(KEYS))
+                .andRespond(withSuccess(jwks(), MediaType.APPLICATION_JSON));
+        for (String appKey : List.of("other-client", "customer-app", "partner-app")) {
+            String token = sign(claims().issuer(KAKAO_ISSUER).audience(appKey), signingKey);
+            assertThat(oidc.getPayload(SocialProvider.KAKAO, token).aud()).isEqualTo(appKey);
+        }
+        for (String appKey : List.of("unregistered-app", "")) {
+            String token = sign(claims().issuer(KAKAO_ISSUER).audience(appKey), signingKey);
+            assertThatThrownBy(() -> oidc.getPayload(SocialProvider.KAKAO, token))
+                    .extracting("responseCode").isEqualTo(ResponseCode.INVALID_JWT_TOKEN);
+        }
     }
 
     @DisplayName("신뢰할 수 없는 서명이나 잘못된 클레임을 가진 ID 토큰은 거부한다.")
