@@ -10,8 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 필수 규칙
 
-- 코드를 수정하고 PR을 올릴 때는 항상 아래 `docs/CODE_CONVENTION.md` 규칙을 따른다. PR을 올리기 전에 바뀐 코드가 규칙에 맞는지 확인한다.
-- PR 리뷰어는 항상 `hyotatoFrappuccino`로 지정한다. `.github/CODEOWNERS`가 자동으로 지정하며, 빠졌으면 직접 추가한다.
+- 코드를 수정하고 PR을 올릴 때는 항상 아래 `docs/CODE_CONVENTION.md`, `docs/GIT_CONVENTION.md` 규칙을 따른다. PR을 올리기 전에 바뀐 코드가 규칙에 맞는지 확인한다.
 
 @docs/CODE_CONVENTION.md
 
