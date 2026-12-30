@@ -41,7 +41,7 @@ Gradle 테스트 JVM에 다음 시스템 속성을 별도 초기화 스크립트
 | `LOCAL_DB_URL`, `LOCAL_DB_USERNAME`, `LOCAL_DB_PASSWORD` | `local`의 MySQL JDBC URL, 사용자명, 암호 |
 | `DEV_DB_URL`, `DEV_DB_USERNAME`, `DEV_DB_PASSWORD` | `dev`의 MySQL JDBC URL, 사용자명, 암호 |
 | `LOCAL_REDIS_HOST`, `LOCAL_REDIS_PORT` | 로컬 Redis 호스트와 TCP 포트 |
-| `DEV_REDIS_HOST`, `DEV_REDIS_PORT` | 배포 Redis 호스트와 TCP 포트. Compose는 `redis:6379`, VM은 `127.0.0.1:6379`를 사용한다. |
+| `DEV_REDIS_HOST`, `DEV_REDIS_PORT` | 배포 Redis 호스트와 TCP 포트. Compose는 `redis:6379`를 사용한다. |
 | `FRONTEND_URL`, `DEV_BASE_URL`, `DEV_SWAGGER_URL` | 관리자 페이지(`Isajjim-Admin` 저장소)의 허용 주소, 백엔드 자신의 허용 주소, Swagger에서 호출할 API 주소. 배포 환경은 HTTPS를 사용한다. |
 | `OAUTH2_LEGACY_WEB_QUERY` | 기본 `false`. 구버전 웹과 함께 쓸 때만 임시로 `true`로 바꾼다. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` | 각 제공자에 등록한 OAuth 클라이언트 ID와 비밀 값 |
@@ -59,7 +59,7 @@ Gradle 테스트 JVM에 다음 시스템 속성을 별도 초기화 스크립트
 | `AI_GEMINI_MODEL`, `AI_GEMINI_FALLBACK_MODEL` | `gemini` 모드의 분석 모델과, 첫 모델이 답하지 못한 사진에만 쓰는 모델. 기본값은 `gemini-4-hydrogen`과 `gemini-3.1-flash-lite`다. |
 | `AI_GEMINI_CONCURRENCY` | `gemini` 모드에서 동시에 분석하는 사진 수(1~16). 기본값은 4이며 모든 견적이 나눠 쓴다. |
 | `AI_BASE_URL` | `server` 모드에서 쓰는 AI 서버의 HTTPS 주소 |
-| `AUTH_TOKEN` | `server` 모드에서 AI 서버와 공유하는 32~256자 난수. 예를 들어 `openssl rand -hex 32`로 생성한다. VM 배포는 모의 모드에서도 Secret Manager 값을 읽는다. |
+| `AUTH_TOKEN` | `server` 모드에서 AI 서버와 공유하는 32~256자 난수. 예를 들어 `openssl rand -hex 32`로 생성한다. |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini API 키와 대화 요약용 모델명. 키는 사진 분석에도 쓴다. |
 | `GEMINI_FALLBACK_API_KEY` | 선택. 첫 키의 크레딧이나 한도가 떨어졌거나 키가 막혔을 때 쓰는 두 번째 키. 유료 키를 `GEMINI_API_KEY`에, 무료 키를 여기에 두면 크레딧이 떨어져도 무료 한도 안에서 계속 동작한다. 무료 등급에 보낸 사진과 대화는 Google 제품 개선에 쓰일 수 있다. |
 | `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `AWS_REGION`, `AWS_S3_BUCKET` | S3 업로드·조회 서명과 삭제에 쓰는 접근 키 쌍, 리전, 버킷 이름. 키에는 집 사진(`room/*`)의 `s3:GetObject` 권한이 있어야 한다. |
@@ -68,7 +68,7 @@ Gradle 테스트 JVM에 다음 시스템 속성을 별도 초기화 스크립트
 | `TOSS_SUCCESS_URL`, `TOSS_FAIL_URL`, `TOSS_KRW_PER_CREDIT` | 결제 성공·실패 시 돌아갈 URL과 크레딧당 원화 금액. 양의 정수이며 기본값은 1이다. |
 | `MOVING_FEE_RATE_PERCENT`, `MOVING_PAYMENT_SUCCESS_URL`, `MOVING_PAYMENT_FAIL_URL` | 이사 비용 결제 수수료율(%)과 돌아갈 URL. 수수료율이 비어 있으면 결제가 꺼진다. |
 
-Firebase는 기본적으로 `configs/firebaseKey.json`을 읽는다. VM처럼 애플리케이션 기본 사용자 인증 정보(ADC)를 쓰면 `INFRA_FIREBASE_USE_ADC=true`로 설정한다.
+Firebase는 `configs/firebaseKey.json`을 읽는다.
 
 ### 요청과 세션 한도
 

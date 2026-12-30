@@ -18,9 +18,6 @@ public class FirebaseConfig {
     @Value("${infra.firebase.key-path}")
     private Resource keyResource;
 
-    @Value("${infra.firebase.use-adc:false}")
-    private boolean useApplicationCredentials;
-
     @Bean(destroyMethod = "delete")
     public FirebaseApp firebaseApp(@Value("${rest-client.connect-timeout}") int connectSeconds,
                                    @Value("${rest-client.read-timeout}") int readSeconds) throws IOException {
@@ -37,9 +34,6 @@ public class FirebaseConfig {
     }
 
     private GoogleCredentials credentials() throws IOException {
-        if (useApplicationCredentials) {
-            return GoogleCredentials.getApplicationDefault();
-        }
         try (InputStream serviceAccount = keyResource.getInputStream()) {
             return ServiceAccountCredentials.fromStream(serviceAccount);
         }

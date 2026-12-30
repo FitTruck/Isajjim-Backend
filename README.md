@@ -40,7 +40,7 @@ AI : FastAPI, Google Cloud Platform(Compute Engine), Yoloe, SAM3D
 ## 🚀 CI/CD
 `dev` 푸시 전에 [배포 체크리스트](docs/RUNBOOK.md)를 확인하세요. 이번 변경에는 **웹·AI 연동 확인, 기존 암호화 키 보존, MySQL 스키마 이관과 사용자 재로그인**이 필요합니다. 이후의 스키마 변경은 [Flyway](docs/FLYWAY_MIGRATION_GUIDE.md)가 배포할 때 적용합니다.
 
-[GitHub Actions 배포 흐름](docs/ONBOARDING.md#3-배포-전략) · [배포 경로별 설정](docs/RUNBOOK.md#2-배포-경로-선택)
+[GitHub Actions 배포 흐름](docs/ONBOARDING.md#3-배포-전략) · [배포 설정](docs/RUNBOOK.md#2-배포-경로)
 
 ## 👥 이삿찜을 만든 사람들
 | BE 이효재 | FE 최유준 | AI 김이든 | AI 한윤택 |
