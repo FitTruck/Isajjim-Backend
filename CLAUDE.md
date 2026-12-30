@@ -26,6 +26,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - 로컬 민감 설정값은 `.env` 파일로 관리한다(`.env.example`을 복사해서 생성). IntelliJ에서는 EnvFile 플러그인으로 Run/Debug Configuration에 주입해야 한다 — Gradle/Spring이 자동으로 읽어오지 않는다.
 - 기본 활성 프로파일은 `local`(`application.yml` → `application-local.yml`)이며, `application-dev.yml`은 배포된 dev/QA 환경에서 사용한다.
+- 엔티티의 스키마가 바뀌면 `src/main/resources/db/migration`에 Flyway 마이그레이션을 함께 추가한다(`docs/FLYWAY_MIGRATION_GUIDE.md` 참고).
 - Firebase 키 경로: `configs/firebaseKey.json` (`infra.firebase.key-path`에서 참조).
 
 ## CI/CD

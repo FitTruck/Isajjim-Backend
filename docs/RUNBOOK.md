@@ -4,7 +4,7 @@
 
 [공통 준비](#1-공통-준비) → [배포 경로](#2-배포-경로-선택) → [웹·AI](#3-웹과-ai-호환성) → [DB 이관](#4-mysql-이관) → [전환](#5-전환과-쓰기-재개) · [중단과 복구](#6-전환-중단과-복구)
 
-> **기존 데이터의 암호화 키, DB 백업과 스키마, 웹·AI 호환성 중 하나라도 확인하지 못하면 배포를 보류한다.** DB 이관과 다른 저장소의 패치 적용은 배포 스크립트가 수행하지 않는다.
+> **기존 데이터의 암호화 키, DB 백업과 스키마, 웹·AI 호환성 중 하나라도 확인하지 못하면 배포를 보류한다.** 다른 저장소의 패치 적용은 배포 스크립트가 수행하지 않는다.
 
 ## 1. 공통 준비
 
@@ -32,7 +32,7 @@
 
 - [ ] API 도메인의 DNS A 레코드가 서버의 고정 IP를 가리키고, 보안 그룹이 80·443 포트를 연다.
 - [ ] 배포 폴더의 `server.env`에 `AI_MODE=gemini`, `DEV_DB_URL=jdbc:mysql://mysql:3306/isajjim`, `JAVA_TOOL_OPTIONS=-Xmx512m`을 설정한다. 이 서버만의 설정을 두는 파일이며, `.env`에 같은 이름이 있으면 이 파일이 우선한다. 배포할 때는 두 앱이 잠시 함께 돌기 때문에 힙 크기를 고정한다.
-- [ ] 같은 `server.env`에 `DEV_DB_USERNAME`과 `DEV_DB_PASSWORD`도 정하고 `docker compose --env-file .env --env-file server.env --profile db up -d mysql`로 DB를 켠다. DB 계정은 이때 한 번만 만들어진다. 빈 DB는 [첫 배포에서만](#4-mysql-이관) 스키마를 만든다.
+- [ ] 같은 `server.env`에 `DEV_DB_USERNAME`과 `DEV_DB_PASSWORD`도 정하고 `docker compose --env-file .env --env-file server.env --profile db up -d mysql`로 DB를 켠다. DB 계정은 이때 한 번만 만들어진다. 빈 DB의 테이블은 [첫 배포에서](#4-mysql-이관) Flyway가 만든다.
 - [ ] 인증서를 `configs/certbot/conf`에 발급한다. 최초 발급은 Nginx를 켜기 전에 `certbot certonly --standalone`으로 한다. Nginx 설정이 읽는 `options-ssl-nginx.conf`와 `ssl-dhparams.pem`도 같은 폴더에 둔다.
 - [ ] API 주소가 둘 이상이면 `Isajjim-Infra`의 Terraform 변수 `nginx_aliases`에 추가 주소를 적고 적용한다. Nginx는 `nginx_host` 이름의 인증서 하나만 읽으므로, 추가 주소의 DNS가 이 서버를 가리킨 뒤 `certbot certonly --webroot -w /var/www/certbot --cert-name <nginx_host> --expand -d <nginx_host> -d <추가 주소>`로 같은 인증서에 넣고 Nginx를 다시 읽힌다. 소셜 로그인 콜백도 주소마다 등록한다. `kro.kr`은 모든 사용자가 Let's Encrypt 발급 한도(주 50개)를 나눠 쓰므로 새 발급이 몇 시간 밀릴 수 있다.
 - [ ] MySQL 데이터는 이 서버의 `mysql-data` 볼륨에만 있다. 정기적으로 `mysqldump`를 서버 밖에 보관한다.
@@ -59,9 +59,11 @@ git -C ../Isajjim-AI apply --check "$PWD/docs/ai-internal-token.patch"
 
 ## 4. MySQL 이관
 
-- [ ] **기존 DB**에서는 결제·환불과 다른 쓰기를 중단하고 진행 중인 요청을 마친다. 백업과 복원 가능 여부를 확인한 후 대상 스키마를 [이관 SQL](mysql-upgrade.sql)과 대조한다. 업체 앱 기능을 처음 배포할 때는 [업체 앱 SQL](partner-app.sql)도 적용한다. 알림 목록 기능을 처음 배포할 때는 [알림 SQL](notification.sql)을 먼저 적용한다. 테이블이 없으면 앱이 시작되지 않는다.
-- [ ] **`be80050` 기준으로 아직 반영하지 않은 변경만 한 번 적용한다.** MySQL DDL은 문장별로 커밋된다. 중간 실패 시 아래 조회로 반영된 항목부터 확인한다. 전체 파일을 다시 실행하지 않는다.
-- [ ] **새 스키마**에 같은 변경을 중복 적용하지 않는다. 새 빈 개발 DB는 처음 한 번만 `SPRING_JPA_HIBERNATE_DDL_AUTO=update`로 초기화할 수 있다. 배포 시 이 설정을 제거하고 `dev` 프로필의 `validate`를 유지한다. `local` 프로필은 자동 갱신하므로 운영 DB에 연결하지 않는다.
+**스키마 변경은 앱이 시작될 때 [Flyway](FLYWAY_MIGRATION_GUIDE.md)가 적용한다.** 아래 항목은 Flyway가 포함된 버전을 처음 배포할 때만 확인한다. 이후에는 배포 전 백업만 한다.
+
+- [ ] **기존 DB**에서는 결제·환불과 다른 쓰기를 중단하고 진행 중인 요청을 마친다. 백업과 복원 가능 여부를 확인한다. Flyway는 기존 DB가 V1과 같은 상태라고 보고 이력만 남기므로, Flyway 도입 전의 SQL이 모두 반영되어 있어야 한다. [이관 SQL](mysql-upgrade.sql), [업체 앱 SQL](partner-app.sql), [알림 SQL](notification.sql), [사진 관측 SQL](photo-observations.sql) 중 반영하지 않은 변경이 있으면 먼저 적용한다. 테이블이나 컬럼이 없으면 앱이 시작되지 않는다.
+- [ ] **반영하지 않은 변경만 한 번 적용한다.** MySQL DDL은 문장별로 커밋된다. 중간 실패 시 아래 조회로 반영된 항목부터 확인한다. 전체 파일을 다시 실행하지 않는다.
+- [ ] **빈 DB**에는 위 SQL을 적용하지 않는다. 첫 배포에서 Flyway가 모든 테이블을 만든다. `SPRING_JPA_HIBERNATE_DDL_AUTO`는 설정하지 않고 `dev` 프로필의 `validate`를 유지한다. `local` 프로필은 Hibernate가 스키마를 갱신하므로 운영 DB에 연결하지 않는다.
 
 변경 전후에 아래 읽기 전용 명령으로 대상과 결과를 확인한다.
 
