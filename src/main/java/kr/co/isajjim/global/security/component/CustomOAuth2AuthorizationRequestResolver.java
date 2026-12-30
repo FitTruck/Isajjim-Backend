@@ -13,6 +13,8 @@ import java.util.Map;
 @Component
 public class CustomOAuth2AuthorizationRequestResolver implements OAuth2AuthorizationRequestResolver {
 
+    private static final String SWITCH_ACCOUNT = "switch_account";
+
     private final OAuth2AuthorizationRequestResolver defaultResolver;
 
     public CustomOAuth2AuthorizationRequestResolver(ClientRegistrationRepository clientRegistrationRepository) {
@@ -22,32 +24,39 @@ public class CustomOAuth2AuthorizationRequestResolver implements OAuth2Authoriza
 
     @Override
     public OAuth2AuthorizationRequest resolve(HttpServletRequest request) {
-        OAuth2AuthorizationRequest authorizationRequest = defaultResolver.resolve(request);
-        return customizeAuthorizationRequest(authorizationRequest);
+        return customizeAuthorizationRequest(defaultResolver.resolve(request), request);
     }
 
     @Override
     public OAuth2AuthorizationRequest resolve(HttpServletRequest request, String clientRegistrationId) {
-        OAuth2AuthorizationRequest authorizationRequest = defaultResolver.resolve(request, clientRegistrationId);
-        return customizeAuthorizationRequest(authorizationRequest);
+        return customizeAuthorizationRequest(defaultResolver.resolve(request, clientRegistrationId), request);
     }
 
-    private OAuth2AuthorizationRequest customizeAuthorizationRequest(OAuth2AuthorizationRequest authorizationRequest) {
+    private OAuth2AuthorizationRequest customizeAuthorizationRequest(
+            OAuth2AuthorizationRequest authorizationRequest, HttpServletRequest request) {
         if (authorizationRequest == null) {
             return null;
         }
 
-        // Google 로그인인 경우 offline access 요청 (Refresh Token 발급용)
-        if ("google".equalsIgnoreCase(authorizationRequest.getAttribute("registration_id"))) {
-            Map<String, Object> additionalParameters = new LinkedHashMap<>(
-                    authorizationRequest.getAdditionalParameters());
-            additionalParameters.put("access_type", "offline");
+        String provider = authorizationRequest.getAttribute("registration_id");
+        Map<String, Object> additionalParameters = new LinkedHashMap<>(authorizationRequest.getAdditionalParameters());
 
-            return OAuth2AuthorizationRequest.from(authorizationRequest)
-                    .additionalParameters(additionalParameters)
-                    .build();
+        // Google 로그인인 경우 offline access 요청 (Refresh Token 발급용)
+        if ("google".equalsIgnoreCase(provider)) {
+            additionalParameters.put("access_type", "offline");
         }
 
-        return authorizationRequest;
+        // 브라우저에 소셜 로그인이 남아 있으면 이전 계정으로 바로 로그인되므로, 계정을 다시 고르게 한다.
+        if (Boolean.parseBoolean(request.getParameter(SWITCH_ACCOUNT))) {
+            if ("naver".equalsIgnoreCase(provider)) {
+                additionalParameters.put("auth_type", "reauthenticate");
+            } else {
+                additionalParameters.put("prompt", "select_account");
+            }
+        }
+
+        return OAuth2AuthorizationRequest.from(authorizationRequest)
+                .additionalParameters(additionalParameters)
+                .build();
     }
 }
