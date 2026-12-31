@@ -10,11 +10,10 @@ import kr.co.isajjim.domains.payment.domain.service.SettlementService;
 import kr.co.isajjim.domains.payment.persistence.entity.Settlement;
 import kr.co.isajjim.domains.payment.persistence.entity.SettlementAccount;
 import kr.co.isajjim.domains.quote.domain.constant.QuoteNotificationType;
-import kr.co.isajjim.domains.quote.domain.event.QuoteNotificationEvent;
+import kr.co.isajjim.domains.quote.domain.service.QuoteNotifier;
 import kr.co.isajjim.domains.user.domain.service.PartnerProfileService;
 import kr.co.isajjim.global.annotation.UseCase;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +30,7 @@ public class SettlementUseCase {
 
     private final SettlementService settlementService;
     private final PartnerProfileService partnerProfileService;
-    private final ApplicationEventPublisher eventPublisher;
+    private final QuoteNotifier quoteNotifier;
 
     public Page<SettlementResponse> getList(Long partnerId, SettlementStatus status, Pageable pageable) {
         return settlementService.getByPartner(partnerId, status, pageable).map(PaymentMapper::toSettlement);
@@ -62,9 +61,8 @@ public class SettlementUseCase {
     @Transactional
     public AdminSettlementResponse payOut(Long settlementId) {
         Settlement settlement = settlementService.payOut(settlementId);
-        eventPublisher.publishEvent(new QuoteNotificationEvent(List.of(settlement.getPartnerId()),
-                QuoteNotificationType.SETTLEMENT_PAID, settlement.getQuoteRequestId(),
-                String.format("%,d원이 정산되었습니다.", settlement.getPayoutAmount())));
+        quoteNotifier.notify(settlement.getPartnerId(), QuoteNotificationType.SETTLEMENT_PAID,
+                settlement.getQuoteRequestId(), String.format("%,d원이 정산되었습니다.", settlement.getPayoutAmount()));
         return PaymentMapper.toAdminSettlement(settlement,
                 settlementService.findAccount(settlement.getPartnerId()).orElse(null));
     }

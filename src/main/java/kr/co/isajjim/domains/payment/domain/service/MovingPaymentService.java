@@ -9,7 +9,7 @@ import kr.co.isajjim.domains.payment.persistence.repository.MovingPaymentReposit
 import kr.co.isajjim.domains.payment.persistence.repository.MovingRefundRepository;
 import kr.co.isajjim.domains.quote.domain.constant.PartnerQuoteStatus;
 import kr.co.isajjim.domains.quote.domain.constant.QuoteNotificationType;
-import kr.co.isajjim.domains.quote.domain.event.QuoteNotificationEvent;
+import kr.co.isajjim.domains.quote.domain.service.QuoteNotifier;
 import kr.co.isajjim.domains.quote.persistence.entity.PartnerQuote;
 import kr.co.isajjim.domains.quote.persistence.entity.QuoteRequest;
 import kr.co.isajjim.domains.quote.persistence.repository.PartnerQuoteRepository;
@@ -43,6 +43,7 @@ public class MovingPaymentService {
     private final QuoteRequestRepository quoteRequestRepository;
     private final PartnerQuoteRepository partnerQuoteRepository;
     private final FeePolicy feePolicy;
+    private final QuoteNotifier quoteNotifier;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -91,9 +92,8 @@ public class MovingPaymentService {
         payment.approve(approvedAt);
         Optional<PartnerQuote> booked = findBooked(request);
         refundExcess(payments, booked.map(PartnerQuote::getPrice).orElse(0L), "예약이 취소되었거나 금액이 변경됨");
-        booked.ifPresent(quote -> eventPublisher.publishEvent(new QuoteNotificationEvent(
-                List.of(quote.getPartnerId()), QuoteNotificationType.PAYMENT_COMPLETED, request.getId(),
-                "고객이 이사 비용을 결제했습니다.")));
+        booked.ifPresent(quote -> quoteNotifier.notify(quote.getPartnerId(), QuoteNotificationType.PAYMENT_COMPLETED,
+                request, "고객이 이사 비용을 결제했습니다."));
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -153,9 +153,8 @@ public class MovingPaymentService {
             return;
         }
         refund.complete();
-        eventPublisher.publishEvent(new QuoteNotificationEvent(List.of(request.getCustomerId()),
-                QuoteNotificationType.REFUND_COMPLETED, request.getId(),
-                String.format("%,d원이 환불되었습니다.", refund.getAmount())));
+        quoteNotifier.notify(request.getCustomerId(), QuoteNotificationType.REFUND_COMPLETED, request,
+                String.format("%,d원이 환불되었습니다.", refund.getAmount()));
     }
 
     // 최근 결제부터 환불한다. 실제 환불은 커밋한 뒤 RefundProcessor가 처리한다.

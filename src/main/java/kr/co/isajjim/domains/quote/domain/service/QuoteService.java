@@ -20,9 +20,9 @@ import kr.co.isajjim.domains.user.persistence.entity.PartnerProfile;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
 import kr.co.isajjim.global.utils.ContactMasker;
+import kr.co.isajjim.global.utils.PageRequests;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
@@ -131,11 +131,11 @@ public class QuoteService {
     }
 
     public Page<QuoteRequest> getCustomerRequests(Long customerId, Long estimateId, Pageable pageable) {
-        return quoteRequestRepository.findByCustomer(customerId, estimateId, unsorted(pageable));
+        return quoteRequestRepository.findByCustomer(customerId, estimateId, PageRequests.unsorted(pageable));
     }
 
     public Page<PartnerQuote> getPartnerRequests(Long partnerId, PartnerQuoteStatus status, Pageable pageable) {
-        return partnerQuoteRepository.findByPartner(partnerId, status, unsorted(pageable));
+        return partnerQuoteRepository.findByPartner(partnerId, status, PageRequests.unsorted(pageable));
     }
 
     public List<PartnerQuote> getSchedule(Long partnerId, LocalDate from, LocalDate to) {
@@ -365,10 +365,5 @@ public class QuoteService {
                 .takeWhile(part -> !Character.isDigit(part.charAt(0)))
                 .map(part -> ATTACHED_NUMBER.matcher(part).replaceFirst(""))
                 .collect(Collectors.joining(" "));
-    }
-
-    // 정렬 순서는 쿼리에 고정돼 있어 요청의 sort 값은 쓰지 않는다.
-    private static Pageable unsorted(Pageable pageable) {
-        return pageable.isPaged() ? PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()) : pageable;
     }
 }

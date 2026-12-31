@@ -9,9 +9,9 @@ import kr.co.isajjim.domains.payment.persistence.repository.SettlementRepository
 import kr.co.isajjim.domains.quote.persistence.entity.PartnerQuote;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
+import kr.co.isajjim.global.utils.PageRequests;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
@@ -43,11 +43,11 @@ public class SettlementService {
     }
 
     public Page<Settlement> getByPartner(Long partnerId, SettlementStatus status, Pageable pageable) {
-        return settlementRepository.findByPartner(partnerId, status, unsorted(pageable));
+        return settlementRepository.findByPartner(partnerId, status, PageRequests.unsorted(pageable));
     }
 
     public Page<Settlement> getAll(SettlementStatus status, Pageable pageable) {
-        return settlementRepository.findAllByStatus(status, unsorted(pageable));
+        return settlementRepository.findAllByStatus(status, PageRequests.unsorted(pageable));
     }
 
     public Settlement payOut(Long settlementId) {
@@ -106,9 +106,5 @@ public class SettlementService {
             }
         }
         return due;
-    }
-
-    private static Pageable unsorted(Pageable pageable) {
-        return pageable.isUnpaged() ? pageable : PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
     }
 }

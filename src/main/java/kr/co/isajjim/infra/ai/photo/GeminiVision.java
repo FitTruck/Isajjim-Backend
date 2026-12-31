@@ -8,8 +8,6 @@ import com.google.genai.types.Content;
 import com.google.genai.types.GenerateContentConfig;
 import com.google.genai.types.GenerateContentResponse;
 import com.google.genai.types.GenerateContentResponsePromptFeedback;
-import com.google.genai.types.HttpOptions;
-import com.google.genai.types.HttpRetryOptions;
 import com.google.genai.types.Part;
 import com.google.genai.types.ThinkingConfig;
 import com.google.genai.types.ThinkingLevel;
@@ -20,7 +18,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -29,7 +26,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
 
 /** 사진 한 장을 Gemini에 보내 가구 목록을 받는다. 첫 모델이 답하지 못하면 대체 모델과 다음 키를 차례로 쓴다. */
 @Slf4j
@@ -41,7 +37,6 @@ class GeminiVision {
     private static final int MAX_OUTPUT_TOKENS = 16_384;
     // 답변이 잘리거나 깨진 경우. STOP도 아니고 여기에도 없으면 사진을 거절한 것으로 본다.
     private static final Set<String> UNFINISHED = Set.of("MAX_TOKENS", "MALFORMED_RESPONSE");
-    private static final HttpRetryOptions NO_RETRY = HttpRetryOptions.builder().attempts(1).build();
 
     private final GeminiCaller gemini;
     private final List<String> models;
@@ -51,10 +46,7 @@ class GeminiVision {
     GeminiVision(GeminiCaller gemini, @Value("${infra.ai.gemini.model}") String model,
                  @Value("${infra.ai.gemini.fallback-model:}") String fallbackModel) {
         this.gemini = gemini;
-        this.models = Stream.of(model, fallbackModel).filter(StringUtils::hasText).distinct().toList();
-        if (models.isEmpty()) {
-            throw new IllegalArgumentException("사진 분석 모델(AI_GEMINI_MODEL) 설정이 필요합니다.");
-        }
+        this.models = GeminiCaller.models(model, fallbackModel, "사진 분석 모델(AI_GEMINI_MODEL) 설정이 필요합니다.");
         this.prompt = resource("gemini/room-prompt.txt").strip();
         this.schema = JsonMapper.shared().readValue(resource("gemini/room-schema.json"), Map.class);
     }
@@ -81,9 +73,7 @@ class GeminiVision {
                 .responseJsonSchema(schema)
                 .thinkingConfig(ThinkingConfig.builder().thinkingLevel(ThinkingLevel.Known.LOW))
                 .maxOutputTokens(MAX_OUTPUT_TOKENS)
-                .httpOptions(HttpOptions.builder()
-                        .timeout(Math.toIntExact(Math.max(1, timeout.toMillis())))
-                        .retryOptions(NO_RETRY))
+                .httpOptions(GeminiCaller.httpOptions(timeout))
                 .build();
         Content content = Content.fromParts(Part.fromBytes(jpeg, "image/jpeg"), Part.fromText(prompt));
         return client.models.generateContent(model, content, config);

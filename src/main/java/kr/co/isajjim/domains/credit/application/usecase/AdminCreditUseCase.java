@@ -11,6 +11,7 @@ import kr.co.isajjim.domains.credit.domain.service.CreditChargeOrderService;
 import kr.co.isajjim.domains.credit.domain.service.CreditLedgerService;
 import kr.co.isajjim.domains.credit.persistence.entity.CreditChargeOrder;
 import kr.co.isajjim.global.annotation.UseCase;
+import kr.co.isajjim.global.utils.SearchKeyword;
 import kr.co.isajjim.infra.toss.domain.service.TossPaymentClient;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -39,15 +40,11 @@ public class AdminCreditUseCase {
     }
 
     public Page<AdminCreditBalanceOverviewResponse> getBalanceOverview(String keyword, Pageable pageable) {
-        return creditLedgerService.getBalanceOverview(normalize(keyword), pageable);
+        return creditLedgerService.getBalanceOverview(SearchKeyword.normalize(keyword), pageable);
     }
 
     public Page<AdminCreditTransactionResponse> getAllTransactions(String keyword, Pageable pageable) {
-        return creditLedgerService.getAllHistory(normalize(keyword), pageable);
-    }
-
-    private String normalize(String keyword) {
-        return keyword == null || keyword.isBlank() ? null : keyword.trim();
+        return creditLedgerService.getAllHistory(SearchKeyword.normalize(keyword), pageable);
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)

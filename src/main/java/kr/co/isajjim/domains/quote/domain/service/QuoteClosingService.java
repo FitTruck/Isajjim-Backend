@@ -3,12 +3,10 @@ package kr.co.isajjim.domains.quote.domain.service;
 import kr.co.isajjim.domains.payment.domain.service.SettlementService;
 import kr.co.isajjim.domains.quote.domain.constant.CanceledBy;
 import kr.co.isajjim.domains.quote.domain.constant.QuoteNotificationType;
-import kr.co.isajjim.domains.quote.domain.event.QuoteNotificationEvent;
 import kr.co.isajjim.domains.quote.persistence.entity.QuoteRequest;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -22,7 +20,7 @@ public class QuoteClosingService {
 
     private final QuoteService quoteService;
     private final SettlementService settlementService;
-    private final ApplicationEventPublisher eventPublisher;
+    private final QuoteNotifier quoteNotifier;
 
     public void closeForWithdrawal(Long userId) {
         quoteService.validateNoReservation(userId);
@@ -32,10 +30,8 @@ public class QuoteClosingService {
             QuoteRequest request = quoteService.getForCustomerUpdate(requestId, userId);
             List<Long> partnerIds = quoteService.cancelRequest(request, quoteService.getQuotes(requestId),
                     CanceledBy.CUSTOMER, "회원 탈퇴");
-            if (!partnerIds.isEmpty()) {
-                eventPublisher.publishEvent(new QuoteNotificationEvent(partnerIds,
-                        QuoteNotificationType.CANCELED_BY_CUSTOMER, requestId, "고객이 견적 요청을 취소했습니다."));
-            }
+            quoteNotifier.notify(partnerIds, QuoteNotificationType.CANCELED_BY_CUSTOMER, request,
+                    "고객이 견적 요청을 취소했습니다.");
         }
         quoteService.closeByPartner(userId);
     }
@@ -50,9 +46,8 @@ public class QuoteClosingService {
                 }
                 quoteService.cancelRequest(request, quoteService.getQuotes(requestId),
                         CanceledBy.PARTNER, "업체 승인이 취소되었습니다.");
-                eventPublisher.publishEvent(new QuoteNotificationEvent(List.of(request.getCustomerId()),
-                        QuoteNotificationType.CANCELED_BY_PARTNER, requestId,
-                        "업체 승인이 취소되어 이사 예약이 취소되었습니다."));
+                quoteNotifier.notify(request.getCustomerId(), QuoteNotificationType.CANCELED_BY_PARTNER, request,
+                        "업체 승인이 취소되어 이사 예약이 취소되었습니다.");
             }
         }
         quoteService.closeByPartner(partnerId);

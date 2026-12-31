@@ -7,6 +7,7 @@ import kr.co.isajjim.domains.payment.domain.service.FeePolicy;
 import kr.co.isajjim.domains.payment.domain.service.MovingPaymentService;
 import kr.co.isajjim.domains.payment.domain.service.SettlementService;
 import kr.co.isajjim.domains.quote.domain.service.QuoteClosingService;
+import kr.co.isajjim.domains.quote.domain.service.QuoteNotifier;
 import kr.co.isajjim.domains.quote.domain.service.QuoteService;
 import kr.co.isajjim.domains.user.application.request.PartnerApplicationRequest;
 import kr.co.isajjim.domains.user.application.request.MovingScalesRequest;
@@ -53,7 +54,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ActiveProfiles("test")
 @Import({UserService.class, PartnerProfileService.class, PartnerApplicationUseCase.class,
         PartnerServiceInfoUseCase.class, AdminPartnerUseCase.class, QuoteService.class, QuoteClosingService.class,
-        MovingPaymentService.class, SettlementService.class, FeePolicy.class})
+        QuoteNotifier.class, MovingPaymentService.class, SettlementService.class, FeePolicy.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class PartnerServiceInfoTest {
 

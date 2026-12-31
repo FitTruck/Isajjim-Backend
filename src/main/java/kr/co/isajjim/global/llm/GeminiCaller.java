@@ -3,13 +3,17 @@ package kr.co.isajjim.global.llm;
 import com.google.genai.Client;
 import com.google.genai.errors.ApiException;
 import com.google.genai.errors.GenAiIOException;
+import com.google.genai.types.HttpOptions;
+import com.google.genai.types.HttpRetryOptions;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Gemini 요청을 키와 모델 순서대로 시도한다. 키가 거절되면(크레딧 소진 등) 바로 다음 키로 넘어가고,
@@ -26,6 +30,9 @@ public class GeminiCaller {
     // 잘못됐거나 만료된 키는 잘못된 요청과 같은 400으로 거절되고, SDK는 사유를 오류 메시지 끝에만 붙여 준다.
     private static final String INVALID_KEY_REASON = "API_KEY_INVALID";
 
+    // SDK는 시간 초과 뒤에도 요청 없이 재시도 간격만 기다리므로, 재시도 대신 대체 모델을 쓴다.
+    private static final HttpRetryOptions NO_RETRY = HttpRetryOptions.builder().attempts(1).build();
+
     private final List<Client> clients;
 
     public GeminiCaller(List<Client> clients) {
@@ -36,6 +43,22 @@ public class GeminiCaller {
     @FunctionalInterface
     public interface Request<T> {
         T send(Client client, String model, Duration timeout);
+    }
+
+    /** 먼저 쓸 모델과 대체 모델. 비어 있거나 같은 모델은 뺀다. */
+    public static List<String> models(String model, String fallbackModel, String missingMessage) {
+        List<String> models = Stream.of(model, fallbackModel).filter(StringUtils::hasText).distinct().toList();
+        if (models.isEmpty()) {
+            throw new IllegalArgumentException(missingMessage);
+        }
+        return models;
+    }
+
+    public static HttpOptions httpOptions(Duration timeout) {
+        return HttpOptions.builder()
+                .timeout(Math.toIntExact(Math.max(1, timeout.toMillis())))
+                .retryOptions(NO_RETRY)
+                .build();
     }
 
     /** 처음 성공한 답을 돌려준다. 모두 실패하면 마지막 오류를 그대로 던진다. */
