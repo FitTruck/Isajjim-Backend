@@ -34,6 +34,8 @@ import kr.co.isajjim.domains.user.persistence.repository.UserRepository;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.security.constant.SocialProvider;
 import kr.co.isajjim.infra.s3.domain.service.S3Service;
+import kr.co.isajjim.global.security.client.apple.AppleAuthClient;
+import kr.co.isajjim.global.security.dto.AppleRefreshToken;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -82,6 +84,7 @@ class AccountIntegrationTest {
     @Autowired private DeviceTokenRepository tokens;
     @Autowired private CreditChargeOrderRepository orders;
     @MockitoBean private S3Service s3;
+    @MockitoBean private AppleAuthClient apple;
     @MockitoBean private RefreshTokenService sessions;
     @MockitoBean private RestTemplate http;
 
@@ -195,6 +198,20 @@ class AccountIntegrationTest {
         verify(sessions).deleteAllRefreshToken(id);
         verify(http).postForLocation(eq("https://oauth2.googleapis.com/revoke"), any());
         assertThat(tokens.findByUserIdAndIdGreaterThanOrderById(id, 0L, Limit.of(1))).isEmpty();
+    }
+
+    @DisplayName("Apple로 가입한 회원이 탈퇴하면, 토큰을 받은 앱 이름으로 Apple 연결을 끊는다.")
+    @Test
+    void withdrawalRevokesAppleTokenForTheAppThatIssuedIt() {
+        Long id = users.save(UserEntity.socialSignup("test", null, SocialProvider.APPLE,
+                UUID.randomUUID().toString(), UserStatus.ACTIVE)).getId();
+        userService.updateSocialRefreshToken(id, new AppleRefreshToken("com.isajjim.partner", "a:b").serialize());
+        when(apple.isConfigured()).thenReturn(true);
+
+        withdrawal.withdraw(id);
+
+        assertThat(users.existsById(id)).isFalse();
+        verify(apple).revokeToken("com.isajjim.partner", "a:b");
     }
 
     @DisplayName("회원 탈퇴에 실패하면 소셜 연동이 해제되지 않고 결제 기록도 지워지지 않는다.")

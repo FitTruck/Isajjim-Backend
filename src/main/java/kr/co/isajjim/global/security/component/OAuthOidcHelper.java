@@ -5,6 +5,7 @@ import kr.co.isajjim.global.exception.BaseException;
 import kr.co.isajjim.global.security.constant.SocialProvider;
 import kr.co.isajjim.global.security.dto.OidcPayload;
 import kr.co.isajjim.global.security.properties.OidcClientProperties;
+import kr.co.isajjim.global.security.properties.apple.AppleOidcProperties;
 import kr.co.isajjim.global.security.properties.google.GoogleOidcProperties;
 import kr.co.isajjim.global.security.properties.kakao.KakaoOidcProperties;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
@@ -24,10 +25,12 @@ public class OAuthOidcHelper {
 
     private final Map<SocialProvider, Provider> providers;
 
-    public OAuthOidcHelper(KakaoOidcProperties kakao, GoogleOidcProperties google, RestTemplate http) {
+    public OAuthOidcHelper(KakaoOidcProperties kakao, GoogleOidcProperties google, AppleOidcProperties apple,
+                           RestTemplate http) {
         this.providers = Map.of(
                 SocialProvider.KAKAO, provider(kakao, http),
-                SocialProvider.GOOGLE, provider(google, http));
+                SocialProvider.GOOGLE, provider(google, http),
+                SocialProvider.APPLE, provider(apple, http));
     }
 
     private Provider provider(OidcClientProperties properties, RestTemplate http) {

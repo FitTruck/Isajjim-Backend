@@ -8,6 +8,8 @@ import kr.co.isajjim.domains.user.domain.service.PartnerProfileService;
 import kr.co.isajjim.domains.user.domain.service.UserService;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.global.annotation.UseCase;
+import kr.co.isajjim.global.security.client.apple.AppleAuthClient;
+import kr.co.isajjim.global.security.dto.AppleRefreshToken;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,6 +36,7 @@ public class UserWithdrawalUseCase {
     private final NotificationService notificationService;
     private final PartnerProfileService partnerProfileService;
     private final QuoteClosingService quoteClosingService;
+    private final AppleAuthClient appleAuthClient;
 
     @Value("${spring.security.oauth2.client.registration.kakao.admin-key:}")
     private String kakaoAdminKey;
@@ -60,6 +63,7 @@ public class UserWithdrawalUseCase {
         switch (deleted.getSocialProvider()) {
             case KAKAO -> unlinkKakao(deleted.getSocialId());
             case GOOGLE -> revokeGoogle(deleted.getSocialRefreshToken());
+            case APPLE -> revokeApple(deleted.getSocialRefreshToken());
             case NAVER -> log.debug("네이버 계정 탈퇴 처리 완료");
         }
     }
@@ -87,6 +91,21 @@ public class UserWithdrawalUseCase {
         } catch (Exception e) {
             log.warn("Kakao unlink failed. error={}", e.getClass().getSimpleName());
             // 연결 끊기에 실패하더라도 DB 삭제는 진행 (유저의 탈퇴 의도 존중)
+        }
+    }
+
+    private void revokeApple(String savedToken) {
+        if (savedToken == null || savedToken.isBlank() || !appleAuthClient.isConfigured()) {
+            log.warn("Apple refresh token or private key not provided. Skipping Apple revocation.");
+            return;
+        }
+
+        try {
+            AppleRefreshToken refreshToken = AppleRefreshToken.parse(savedToken);
+            appleAuthClient.revokeToken(refreshToken.clientId(), refreshToken.token());
+            log.info("Apple revoke success.");
+        } catch (Exception e) {
+            log.warn("Apple revocation failed. error={}", e.getClass().getSimpleName());
         }
     }
 
