@@ -84,7 +84,7 @@ public interface UserApi {
     ResponseEntity<ApiResponse<Void>> deleteProfileImage(
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails user);
 
-    @Operation(summary = "FCM 토큰 등록", description = "푸시 알림을 위한 FCM 디바이스 토큰을 등록합니다. 앱 시작 시 호출하세요.")
+    @Operation(summary = "FCM 토큰 등록", description = "푸시 알림을 위한 FCM 디바이스 토큰과 알림 종류별 수신 설정을 등록합니다. 앱 시작 시와 알림 설정을 바꿀 때 호출하세요.")
     @ApiResponseExplanations(
             success = @ApiSuccessResponseExplanation(
                     description = "등록 성공"

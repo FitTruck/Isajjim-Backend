@@ -5,6 +5,7 @@ import com.google.firebase.messaging.*;
 import kr.co.isajjim.domains.chat.application.dto.response.ChatMessageResponse;
 import kr.co.isajjim.domains.chat.domain.constant.ChatRole;
 import kr.co.isajjim.domains.chat.domain.constant.MessageType;
+import kr.co.isajjim.domains.chat.domain.constant.PushCategory;
 import kr.co.isajjim.domains.chat.persistence.repository.DeviceTokenRepository;
 import kr.co.isajjim.domains.user.domain.service.PartnerProfileService;
 import kr.co.isajjim.domains.user.domain.service.UserService;
@@ -40,13 +41,14 @@ public class FcmNotificationService {
                 ? partnerProfileService.findCompanyName(message.senderId())
                         .orElseGet(() -> userService.getDisplayName(message.senderId()))
                 : userService.getDisplayName(message.senderId());
-        sendNotification(recipientId, ContactMasker.mask(sender), body, Map.of(
+        sendNotification(recipientId, ContactMasker.mask(sender), body, PushCategory.CHAT, Map.of(
                 "type", "CHAT_MESSAGE",
                 "target", recipientRole.name(),
                 "roomId", String.valueOf(message.roomId())));
     }
 
-    public void sendNotification(Long recipientId, String title, String body, Map<String, String> data) {
+    public void sendNotification(Long recipientId, String title, String body, PushCategory category,
+                                 Map<String, String> data) {
         long lastId = 0L;
         while (true) {
             var devices = deviceTokenRepository.findByUserIdAndIdGreaterThanOrderById(
@@ -54,8 +56,11 @@ public class FcmNotificationService {
             if (devices.isEmpty()) {
                 return;
             }
-            List<String> tokens = devices.stream().map(device -> device.getToken()).toList();
-            sendBatch(recipientId, title, body, data, tokens);
+            List<String> tokens = devices.stream().filter(device -> device.accepts(category))
+                    .map(device -> device.getToken()).toList();
+            if (!tokens.isEmpty()) {
+                sendBatch(recipientId, title, body, data, tokens);
+            }
             if (devices.size() < MAX_BATCH) {
                 return;
             }

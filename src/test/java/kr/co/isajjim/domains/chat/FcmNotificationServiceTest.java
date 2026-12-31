@@ -11,10 +11,13 @@ import com.google.auth.oauth2.AccessToken;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
+import kr.co.isajjim.domains.chat.application.dto.request.DeviceTokenRequest;
 import kr.co.isajjim.domains.chat.application.dto.response.ChatMessageResponse;
+import kr.co.isajjim.domains.chat.application.mapper.DeviceTokenMapper;
 import kr.co.isajjim.domains.chat.domain.constant.ChatRole;
 import kr.co.isajjim.domains.chat.domain.constant.DeviceType;
 import kr.co.isajjim.domains.chat.domain.constant.MessageType;
+import kr.co.isajjim.domains.chat.domain.constant.PushCategory;
 import kr.co.isajjim.domains.chat.domain.service.DeviceTokenService;
 import kr.co.isajjim.domains.chat.domain.service.FcmNotificationService;
 import kr.co.isajjim.domains.chat.persistence.entity.DeviceToken;
@@ -40,7 +43,7 @@ import static org.mockito.Mockito.*;
 
 class FcmNotificationServiceTest {
 
-    @DisplayName("업체의 메시지는 업체명과 받는 역할을 담아 보내고, 실패한 기기 토큰 중 등록 해제된 토큰만 삭제한다.")
+    @DisplayName("업체의 메시지는 채팅 알림을 켠 기기에만 업체명과 받는 역할을 담아 보내고, 실패한 기기 토큰 중 등록 해제된 토큰만 삭제한다.")
     @Test
     void firebaseMessagingWithLocalTransportRemovesOnlyUnregisteredTokens() {
         AtomicInteger requests = new AtomicInteger();
@@ -77,7 +80,9 @@ class FcmNotificationServiceTest {
             var partners = mock(PartnerProfileService.class);
             when(partners.findCompanyName(2L)).thenReturn(Optional.of("이삿찜 이사"));
             when(repository.findByUserIdAndIdGreaterThanOrderById(eq(1L), eq(0L), any(Limit.class)))
-                    .thenReturn(List.of(device("current-device"), device("expired-device")));
+                    .thenReturn(List.of(device("current-device"), device("expired-device"),
+                            DeviceTokenMapper.toDeviceToken(1L,
+                                    new DeviceTokenRequest("chat-off-device", DeviceType.IOS, false, true, true))));
             var notifications = new FcmNotificationService(app, repository, service, mock(UserService.class),
                     partners);
             notifications.sendMessageNotification(1L,
@@ -95,13 +100,25 @@ class FcmNotificationServiceTest {
                 assertThat(payload.path("body").path("type").asText()).isEqualTo("CHAT_MESSAGE");
                 assertThat(payload.path("aps").path("sound").asText()).isEqualTo("default");
             });
+            assertThat(bodies).noneMatch(body -> body.contains("chat-off-device"));
             verify(service).deleteInvalidTokens(1L, List.of("expired-device"));
         } finally {
             app.delete();
         }
     }
 
+    @DisplayName("설정을 보내지 않으면 모든 알림을 받고, 끈 종류만 받지 않는다.")
+    @Test
+    void deviceAcceptsEverythingExceptDisabledCategories() {
+        assertThat(PushCategory.values()).allMatch(device("default")::accepts);
+        DeviceToken offerOff = DeviceTokenMapper.toDeviceToken(1L,
+                new DeviceTokenRequest("offer-off", DeviceType.IOS, true, false, true));
+        assertThat(PushCategory.values()).filteredOn(category -> !offerOff.accepts(category))
+                .containsExactly(PushCategory.OFFER);
+    }
+
     private DeviceToken device(String token) {
-        return DeviceToken.builder().userId(1L).token(token).deviceType(DeviceType.ANDROID).build();
+        return DeviceTokenMapper.toDeviceToken(1L,
+                new DeviceTokenRequest(token, DeviceType.ANDROID, null, null, null));
     }
 }

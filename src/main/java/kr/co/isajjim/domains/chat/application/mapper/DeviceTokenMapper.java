@@ -10,6 +10,9 @@ public class DeviceTokenMapper {
                 .userId(userId)
                 .token(request.token())
                 .deviceType(request.deviceType())
+                .chatEnabled(request.chatEnabled())
+                .offerEnabled(request.offerEnabled())
+                .estimateEnabled(request.estimateEnabled())
                 .build();
     }
 }
