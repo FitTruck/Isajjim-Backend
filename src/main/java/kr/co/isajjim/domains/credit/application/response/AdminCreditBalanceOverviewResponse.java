@@ -1,9 +1,7 @@
 package kr.co.isajjim.domains.credit.application.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.Builder;
 
-@Builder
 public record AdminCreditBalanceOverviewResponse(
         @Schema(description = "유저 ID", example = "1")
         Long userId,

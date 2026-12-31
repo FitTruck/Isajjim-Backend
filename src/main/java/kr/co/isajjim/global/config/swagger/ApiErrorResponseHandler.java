@@ -51,8 +51,6 @@ public class ApiErrorResponseHandler {
         return ExampleHolder.builder()
                 .httpStatusCode(responseCode.getStatus().value())
                 .name(responseCode.name())
-                .errorCode(responseCode.getCode())
-                .description(responseCode.getMessage())
                 .holder(createSwaggerExample(responseCode, responseCode.getMessage()))
                 .build();
     }
@@ -92,8 +90,6 @@ public class ApiErrorResponseHandler {
     public static class ExampleHolder {
         private final int httpStatusCode;
         private final String name;
-        private final String errorCode;
-        private final String description;
         private final Example holder;
     }
 }

@@ -6,7 +6,6 @@ import kr.co.isajjim.domains.user.domain.constant.UserStatus;
 import kr.co.isajjim.domains.user.domain.constant.Role;
 import kr.co.isajjim.domains.user.persistence.entity.UserEntity;
 import kr.co.isajjim.domains.user.persistence.repository.UserRepository;
-import kr.co.isajjim.domains.user.persistence.repository.UserProfile;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
 import kr.co.isajjim.global.security.constant.SocialProvider;

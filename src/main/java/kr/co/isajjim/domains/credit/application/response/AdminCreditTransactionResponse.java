@@ -2,11 +2,9 @@ package kr.co.isajjim.domains.credit.application.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import kr.co.isajjim.domains.credit.domain.constant.CreditTransactionType;
-import lombok.Builder;
 
 import java.time.LocalDateTime;
 
-@Builder
 public record AdminCreditTransactionResponse(
         @Schema(description = "거래 ID", example = "1")
         Long transactionId,
