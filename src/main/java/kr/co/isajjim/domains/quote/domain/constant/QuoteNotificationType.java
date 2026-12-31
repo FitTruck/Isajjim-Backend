@@ -1,5 +1,6 @@
 package kr.co.isajjim.domains.quote.domain.constant;
 
+import kr.co.isajjim.domains.chat.domain.constant.PushCategory;
 import kr.co.isajjim.domains.notification.domain.constant.NotificationTarget;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -23,4 +24,12 @@ public enum QuoteNotificationType {
 
     private final NotificationTarget target;
     private final String title;
+
+    /** 고객 앱의 '새로운 견적'과 '견적 요청 현황' 설정에 맞춘 구분 */
+    public PushCategory getCategory() {
+        return switch (this) {
+            case QUOTE_SENT, PRICE_CHANGE_PROPOSED -> PushCategory.OFFER;
+            default -> PushCategory.ESTIMATE;
+        };
+    }
 }

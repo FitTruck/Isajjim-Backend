@@ -1,5 +1,6 @@
 package kr.co.isajjim.domains.user.application.listener;
 
+import kr.co.isajjim.domains.chat.domain.constant.PushCategory;
 import kr.co.isajjim.domains.chat.domain.service.FcmNotificationService;
 import kr.co.isajjim.domains.user.domain.event.PartnerApprovalDecidedEvent;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ public class PartnerApprovalEventListener {
                 event.userId(),
                 PartnerApprovalDecidedEvent.TITLE,
                 event.body(),
+                PushCategory.ESSENTIAL,
                 Map.of("approvalStatus", event.approvalStatus().name())
         );
     }

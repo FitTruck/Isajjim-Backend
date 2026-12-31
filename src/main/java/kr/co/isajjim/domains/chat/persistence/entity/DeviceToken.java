@@ -2,11 +2,13 @@ package kr.co.isajjim.domains.chat.persistence.entity;
 
 import jakarta.persistence.*;
 import kr.co.isajjim.domains.chat.domain.constant.DeviceType;
+import kr.co.isajjim.domains.chat.domain.constant.PushCategory;
 import kr.co.isajjim.global.base.entity.BaseEntity;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 @Getter
@@ -29,15 +31,43 @@ public class DeviceToken extends BaseEntity {
     @Column(nullable = false)
     private DeviceType deviceType;
 
-    public void reassign(Long userId, DeviceType deviceType) {
-        this.userId = userId;
-        this.deviceType = deviceType;
+    @ColumnDefault("true")
+    @Column(nullable = false)
+    private boolean chatEnabled;
+
+    @ColumnDefault("true")
+    @Column(nullable = false)
+    private boolean offerEnabled;
+
+    @ColumnDefault("true")
+    @Column(nullable = false)
+    private boolean estimateEnabled;
+
+    public void reassign(DeviceToken registered) {
+        this.userId = registered.userId;
+        this.deviceType = registered.deviceType;
+        this.chatEnabled = registered.chatEnabled;
+        this.offerEnabled = registered.offerEnabled;
+        this.estimateEnabled = registered.estimateEnabled;
+    }
+
+    public boolean accepts(PushCategory category) {
+        return switch (category) {
+            case CHAT -> chatEnabled;
+            case OFFER -> offerEnabled;
+            case ESTIMATE -> estimateEnabled;
+            case ESSENTIAL -> true;
+        };
     }
 
     @Builder
-    private DeviceToken(Long userId, String token, DeviceType deviceType) {
+    private DeviceToken(Long userId, String token, DeviceType deviceType,
+                        boolean chatEnabled, boolean offerEnabled, boolean estimateEnabled) {
         this.userId = userId;
         this.token = token;
         this.deviceType = deviceType;
+        this.chatEnabled = chatEnabled;
+        this.offerEnabled = offerEnabled;
+        this.estimateEnabled = estimateEnabled;
     }
 }

@@ -24,6 +24,7 @@ public class QuoteNotificationListener {
                 "target", event.type().getTarget().name(),
                 "quoteRequestId", String.valueOf(event.quoteRequestId()));
         event.recipientIds().forEach(recipientId ->
-                fcmNotificationService.sendNotification(recipientId, event.type().getTitle(), event.body(), data));
+                fcmNotificationService.sendNotification(recipientId, event.type().getTitle(), event.body(),
+                        event.type().getCategory(), data));
     }
 }

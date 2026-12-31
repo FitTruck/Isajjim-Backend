@@ -23,7 +23,7 @@ public class DeviceTokenService {
             if (!existing.getToken().equals(deviceToken.getToken())) {
                 throw new BaseException(ResponseCode.INVALID_METHOD_ARGUMENT);
             }
-            existing.reassign(deviceToken.getUserId(), deviceToken.getDeviceType());
+            existing.reassign(deviceToken);
         }, () -> deviceTokenRepository.save(deviceToken));
     }
 

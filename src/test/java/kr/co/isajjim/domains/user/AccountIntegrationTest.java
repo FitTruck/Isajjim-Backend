@@ -232,6 +232,7 @@ class AccountIntegrationTest {
     }
 
     private DeviceToken device(Long userId, String token) {
-        return DeviceToken.builder().userId(userId).token(token).deviceType(DeviceType.ANDROID).build();
+        return DeviceToken.builder().userId(userId).token(token).deviceType(DeviceType.ANDROID)
+                .chatEnabled(true).offerEnabled(true).estimateEnabled(true).build();
     }
 }
