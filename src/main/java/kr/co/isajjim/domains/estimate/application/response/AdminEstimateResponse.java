@@ -2,12 +2,10 @@ package kr.co.isajjim.domains.estimate.application.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import kr.co.isajjim.domains.estimate.domain.constant.AIStatus;
-import lombok.Builder;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-@Builder
 public record AdminEstimateResponse(
         @Schema(description = "견적서 ID", example = "1")
         Long estimateId,

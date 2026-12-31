@@ -6,11 +6,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import kr.co.isajjim.domains.estimate.persistence.entity.ItemCategory;
 import kr.co.isajjim.domains.estimate.persistence.entity.ItemType;
-import lombok.Builder;
 
 import java.util.List;
 
-@Builder
 public record EstimateItemUpdateRequest(
         @Schema(description = "견적 목록")
         @NotNull @Size(max = 100)

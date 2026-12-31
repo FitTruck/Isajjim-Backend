@@ -9,7 +9,6 @@ import jakarta.validation.constraints.*;
 import kr.co.isajjim.domains.furniture.domain.FurnitureEvidence;
 import kr.co.isajjim.domains.furniture.domain.constant.FurnitureLabel;
 import kr.co.isajjim.domains.furniture.domain.constant.FurnitureType;
-import lombok.Builder;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
@@ -17,7 +16,6 @@ import java.util.List;
 import static kr.co.isajjim.domains.estimate.application.request.EstimateRequest.MAX_IMAGES;
 
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-@Builder
 public record AIAnalysisResponse(
         @Size(min = 1, max = MAX_IMAGES) List<@NotNull @Valid ImageResult> results,
         @Size(max = 4096) String error

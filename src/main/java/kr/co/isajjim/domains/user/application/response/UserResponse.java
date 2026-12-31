@@ -4,11 +4,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import kr.co.isajjim.domains.user.domain.constant.Role;
 import kr.co.isajjim.domains.user.domain.constant.UserStatus;
 import kr.co.isajjim.global.security.constant.SocialProvider;
-import lombok.Builder;
 
 import java.time.LocalDateTime;
 
-@Builder
 public record UserResponse(
         @Schema(description = "유저 ID", example = "1")
         Long id,
