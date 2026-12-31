@@ -2,25 +2,19 @@ package kr.co.isajjim.global.llm;
 
 import com.google.genai.Client;
 import com.google.genai.types.GenerateContentConfig;
-import com.google.genai.types.HttpOptions;
-import com.google.genai.types.HttpRetryOptions;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Semaphore;
-import java.util.stream.Stream;
 
 @Component
 public class LlmProvider {
 
     private static final int MAX_OUTPUT_TOKENS = 8192;
-    // SDK는 시간 초과 뒤에도 요청 없이 재시도 간격만 기다리므로, 재시도 대신 대체 모델을 쓴다.
-    private static final HttpRetryOptions NO_RETRY = HttpRetryOptions.builder().attempts(1).build();
 
     private final GeminiCaller gemini;
     private final List<String> models;
@@ -35,10 +29,7 @@ public class LlmProvider {
             throw new IllegalArgumentException("동시 대화 요약 수는 양수여야 합니다.");
         }
         this.gemini = gemini;
-        this.models = Stream.of(model, fallbackModel).filter(StringUtils::hasText).distinct().toList();
-        if (models.isEmpty()) {
-            throw new IllegalArgumentException("대화 요약 모델(GEMINI_MODEL) 설정이 필요합니다.");
-        }
+        this.models = GeminiCaller.models(model, fallbackModel, "대화 요약 모델(GEMINI_MODEL) 설정이 필요합니다.");
         this.timeLimit = Duration.ofSeconds(timeLimitSeconds);
         this.permits = new Semaphore(concurrentSummaries);
     }
@@ -57,13 +48,9 @@ public class LlmProvider {
     }
 
     private static String generate(Client client, String model, String prompt, Duration timeout) {
-        HttpOptions options = HttpOptions.builder()
-                .timeout(Math.toIntExact(Math.max(1, timeout.toMillis())))
-                .retryOptions(NO_RETRY)
-                .build();
         GenerateContentConfig config = GenerateContentConfig.builder()
                 .maxOutputTokens(MAX_OUTPUT_TOKENS)
-                .httpOptions(options)
+                .httpOptions(GeminiCaller.httpOptions(timeout))
                 .build();
         return client.models.generateContent(model, prompt, config).text();
     }

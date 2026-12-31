@@ -16,7 +16,11 @@ public class QuoteNotifier {
     private final ApplicationEventPublisher eventPublisher;
 
     public void notify(Long recipientId, QuoteNotificationType type, QuoteRequest request, String body) {
-        notify(List.of(recipientId), type, request, body);
+        notify(recipientId, type, request.getId(), body);
+    }
+
+    public void notify(Long recipientId, QuoteNotificationType type, Long quoteRequestId, String body) {
+        eventPublisher.publishEvent(new QuoteNotificationEvent(List.of(recipientId), type, quoteRequestId, body));
     }
 
     public void notify(List<Long> recipientIds, QuoteNotificationType type, QuoteRequest request, String body) {

@@ -8,9 +8,9 @@ import kr.co.isajjim.domains.chat.domain.service.ChatReportService;
 import kr.co.isajjim.domains.chat.domain.service.ChatService;
 import kr.co.isajjim.domains.chat.persistence.entity.ChatReport;
 import kr.co.isajjim.global.annotation.UseCase;
+import kr.co.isajjim.global.utils.PageRequests;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,7 +36,7 @@ public class ChatReportUseCase {
     public ChatMessagePageResponse getMessages(Long reportId, Pageable pageable) {
         ChatReport report = chatReportService.get(reportId);
         return ChatMessagePageResponse.from(chatService.getMessages(report.getChatRoomId(), report.getReporterId(),
-                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize())));
+                PageRequests.unsorted(pageable)));
     }
 
     @Transactional

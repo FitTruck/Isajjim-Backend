@@ -14,9 +14,8 @@ import kr.co.isajjim.domains.user.domain.service.UserService;
 import kr.co.isajjim.global.annotation.UseCase;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
+import kr.co.isajjim.global.utils.PageRequests;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
@@ -88,14 +87,8 @@ public class ChatUseCase {
         return withQuotes(List.of(chatService.getChatRoom(roomId, myId)), myId).get(0);
     }
 
-    private static final int MAX_PAGE_SIZE = 100;
-
     public ChatMessagePageResponse getMessages(Long roomId, int page, int size, Long userId) {
-        if (page < 0 || size <= 0 || (long) page * Math.min(size, MAX_PAGE_SIZE) > Integer.MAX_VALUE) {
-            throw new BaseException(ResponseCode.INVALID_METHOD_ARGUMENT);
-        }
-        Pageable pageable = PageRequest.of(page, Math.min(size, MAX_PAGE_SIZE));
-        return ChatMessagePageResponse.from(chatService.getMessages(roomId, userId, pageable));
+        return ChatMessagePageResponse.from(chatService.getMessages(roomId, userId, PageRequests.of(page, size)));
     }
 
     public void markAsRead(Long roomId, Long userId) {

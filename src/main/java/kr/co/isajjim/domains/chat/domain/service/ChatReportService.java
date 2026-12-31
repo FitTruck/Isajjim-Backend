@@ -7,9 +7,9 @@ import kr.co.isajjim.domains.chat.persistence.entity.ChatRoom;
 import kr.co.isajjim.domains.chat.persistence.repository.ChatReportRepository;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
+import kr.co.isajjim.global.utils.PageRequests;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
@@ -28,10 +28,8 @@ public class ChatReportService {
         chatReportRepository.save(ChatReport.create(room, reporterId, reason, detail));
     }
 
-    // 정렬 순서는 쿼리에 고정돼 있어 요청의 sort 값은 쓰지 않는다.
     public Page<ChatReport> getAll(ReportStatus status, Pageable pageable) {
-        return chatReportRepository.findAllByStatus(status,
-                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
+        return chatReportRepository.findAllByStatus(status, PageRequests.unsorted(pageable));
     }
 
     public ChatReport get(Long reportId) {
