@@ -1,6 +1,7 @@
 package kr.co.isajjim.domains.user.persistence.entity;
 
 import jakarta.persistence.*;
+import kr.co.isajjim.domains.estimate.domain.constant.TruckFleet;
 import kr.co.isajjim.domains.user.domain.constant.ApprovalStatus;
 import kr.co.isajjim.domains.user.domain.constant.MovingScale;
 import kr.co.isajjim.domains.user.domain.constant.ServiceRegion;
@@ -83,7 +84,7 @@ public class PartnerProfile extends BaseEntity {
 
     private Integer fiveTonTruckCount;
 
-    // 이사가 가능한 요일
+    // 이사하는 요일. 나머지가 매주 쉬는 요일이며, 비어 있으면 쉬는 요일이 없다.
     @Builder.Default
     @BatchSize(size = 64)
     @ElementCollection
@@ -92,7 +93,7 @@ public class PartnerProfile extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private Set<DayOfWeek> availableDays = new HashSet<>();
 
-    // 가능한 요일이지만 쉬는 날짜
+    // 쉬는 요일과 별도로 지정한 임시 휴무일
     @Builder.Default
     @BatchSize(size = 64)
     @ElementCollection
@@ -158,10 +159,15 @@ public class PartnerProfile extends BaseEntity {
         replace(this.closedDates, closedDates);
     }
 
-    public int getTruckCapacityKg() {
+    public TruckFleet getTrucks() {
         return hasServiceInfo()
-                ? oneTonTruckCount * 1_000 + twoPointFiveTonTruckCount * 2_500 + fiveTonTruckCount * 5_000
-                : 0;
+                ? new TruckFleet(oneTonTruckCount, twoPointFiveTonTruckCount, fiveTonTruckCount)
+                : new TruckFleet(0, 0, 0);
+    }
+
+    public boolean isClosedOn(LocalDate date) {
+        return closedDates.contains(date)
+                || (!availableDays.isEmpty() && !availableDays.contains(date.getDayOfWeek()));
     }
 
     public boolean hasServiceInfo() {

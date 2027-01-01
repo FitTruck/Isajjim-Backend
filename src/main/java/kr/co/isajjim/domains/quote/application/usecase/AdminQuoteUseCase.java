@@ -1,5 +1,6 @@
 package kr.co.isajjim.domains.quote.application.usecase;
 
+import kr.co.isajjim.domains.quote.application.response.QuoteIssueResponse;
 import kr.co.isajjim.domains.quote.domain.constant.CanceledBy;
 import kr.co.isajjim.domains.quote.domain.constant.QuoteNotificationType;
 import kr.co.isajjim.domains.quote.domain.service.QuoteNotifier;
@@ -10,6 +11,8 @@ import kr.co.isajjim.global.annotation.UseCase;
 import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -22,6 +25,11 @@ public class AdminQuoteUseCase {
 
     private final QuoteService quoteService;
     private final QuoteNotifier quoteNotifier;
+
+    @Transactional(readOnly = true)
+    public Page<QuoteIssueResponse> getIssues(Pageable pageable) {
+        return quoteService.getOpenIssues(pageable).map(QuoteIssueResponse::from);
+    }
 
     public void complete(Long quoteRequestId) {
         QuoteRequest request = quoteService.getForUpdate(quoteRequestId);

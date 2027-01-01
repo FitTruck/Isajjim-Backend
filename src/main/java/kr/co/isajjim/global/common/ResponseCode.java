@@ -69,12 +69,13 @@ public enum ResponseCode {
     INVALID_APPROVAL_STATUS(HttpStatus.BAD_REQUEST, "PARTNER-003", "승인 처리 값은 APPROVED 또는 REJECTED만 가능합니다."),
     REQUIRED_REJECTION_REASON(HttpStatus.BAD_REQUEST, "PARTNER-004", "거부 처리 시 반려 사유는 필수입니다."),
     FAMILY_MOVING_REQUIRES_REVIEW(HttpStatus.FORBIDDEN, "PARTNER-005", "가정 이사는 허가 확인이 필요합니다. 관리자에게 문의해주세요."),
+    RESERVED_CLOSED_DATE(HttpStatus.CONFLICT, "PARTNER-006", "예약된 이사가 있는 날은 쉬는 날로 지정할 수 없습니다."),
 
 
     /*    Quote    */
     NOT_FOUND_QUOTE_REQUEST(HttpStatus.NOT_FOUND, "QUOTE-001", "견적 요청을 찾을 수 없습니다."),
     INCOMPLETE_ESTIMATE(HttpStatus.BAD_REQUEST, "QUOTE-002", "사진 분석이 끝난 뒤 이사 날짜, 출발지, 도착지, 트럭 수를 입력해주세요."),
-    INVALID_MOVING_DATE(HttpStatus.BAD_REQUEST, "QUOTE-003", "이사 날짜는 내일부터 선택할 수 있습니다."),
+    INVALID_MOVING_DATE(HttpStatus.BAD_REQUEST, "QUOTE-003", "견적은 이사 이틀 전까지 요청할 수 있습니다."),
     UNSUPPORTED_REGION(HttpStatus.BAD_REQUEST, "QUOTE-004", "주소의 시·도를 확인할 수 없습니다."),
     NO_MATCHING_PARTNER(HttpStatus.CONFLICT, "QUOTE-005", "조건에 맞는 업체가 없습니다. 날짜를 바꿔 다시 시도해주세요."),
     DUPLICATE_QUOTE_REQUEST(HttpStatus.CONFLICT, "QUOTE-006", "이미 견적을 요청한 견적서입니다."),
@@ -85,9 +86,12 @@ public enum ResponseCode {
     MOVING_NOT_STARTED(HttpStatus.CONFLICT, "QUOTE-011", "이사 당일부터 완료할 수 있습니다."),
     ACTIVE_RESERVATION(HttpStatus.CONFLICT, "QUOTE-012", "예약된 이사를 완료하거나 취소한 뒤 탈퇴할 수 있습니다."),
     DAILY_QUOTE_REQUEST_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "QUOTE-013", "하루에 요청할 수 있는 횟수를 넘었습니다."),
-    PARTNER_FULLY_BOOKED(HttpStatus.CONFLICT, "QUOTE-014", "업체의 트럭이 그날 이미 예약되었습니다. 다른 업체를 선택해주세요."),
+    PARTNER_FULLY_BOOKED(HttpStatus.CONFLICT, "QUOTE-014", "업체가 그날 이사할 수 없게 되었습니다. 다른 업체를 선택해주세요."),
     CANCEL_PERIOD_ENDED(HttpStatus.CONFLICT, "QUOTE-015", "이사 당일부터는 업체에 취소를 요청해주세요."),
     UNFINISHED_MOVING(HttpStatus.CONFLICT, "QUOTE-016", "이사 날짜가 된 예약을 먼저 완료하거나 취소해주세요."),
+    DAY_ALREADY_BOOKED(HttpStatus.CONFLICT, "QUOTE-017", "그날 이미 예약된 이사가 있어 견적을 보낼 수 없습니다."),
+    DAY_CLOSED(HttpStatus.CONFLICT, "QUOTE-018", "쉬는 날로 지정한 날짜라 견적을 보낼 수 없습니다."),
+    NOT_ENOUGH_TRUCKS(HttpStatus.CONFLICT, "QUOTE-019", "이 이사에 필요한 트럭이 부족해 견적을 보낼 수 없습니다."),
 
     // 알림
     NOT_FOUND_NOTIFICATION(HttpStatus.NOT_FOUND, "NOTIFICATION-001", "알림을 찾을 수 없습니다."),

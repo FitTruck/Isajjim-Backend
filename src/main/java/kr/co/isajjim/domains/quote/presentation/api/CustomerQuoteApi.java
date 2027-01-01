@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import kr.co.isajjim.domains.quote.application.request.CustomerQuoteCancelRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeAnswerRequest;
+import kr.co.isajjim.domains.quote.application.request.QuoteIssueRequest;
 import kr.co.isajjim.domains.quote.application.request.QuoteSelectRequest;
 import kr.co.isajjim.domains.quote.application.response.QuoteRequestResponse;
 import kr.co.isajjim.global.annotation.swagger.*;
@@ -25,7 +26,7 @@ public interface CustomerQuoteApi {
 
     @Operation(
             summary = "업체 견적 요청",
-            description = "조건에 맞는 업체를 최대 10곳 골라 견적을 요청합니다. 24시간 또는 이사 전날까지 최대 5개의 견적을 받습니다. 요청한 뒤에는 견적서를 수정할 수 없습니다."
+            description = "조건에 맞는 업체를 최대 20곳 골라 견적을 요청합니다. 이사 이틀 전까지 요청할 수 있습니다. 24시간 동안 최대 5개의 견적을 받으며, 그날 이사할 수 없게 된 업체의 견적은 세지 않습니다. 요청한 뒤에는 견적서를 수정할 수 없습니다."
     )
     @ApiResponseExplanations(
             success = @ApiSuccessResponseExplanation(
@@ -174,5 +175,24 @@ public interface CustomerQuoteApi {
     ResponseEntity<ApiResponse<QuoteRequestResponse>> completeMoving(
             @PathVariable Long quoteRequestId,
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails user
+    );
+
+    @Operation(
+            summary = "이사 문제 알리기",
+            description = "이사 당일부터 예약된 이사의 문제를 알립니다. 관리자가 처리할 때까지 자동 완료가 멈추고, 그사이 직접 완료할 수는 있습니다."
+    )
+    @ApiResponseExplanations(
+            success = @ApiSuccessResponseExplanation(responseClass = QuoteRequestResponse.class, description = "접수 성공"),
+            errors = {
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.INVALID_METHOD_ARGUMENT),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.NOT_FOUND_QUOTE_REQUEST),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.INVALID_QUOTE_STATUS),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.MOVING_NOT_STARTED)
+            }
+    )
+    ResponseEntity<ApiResponse<QuoteRequestResponse>> reportIssue(
+            @PathVariable Long quoteRequestId,
+            @RequestBody @Valid QuoteIssueRequest request,
+            @AuthenticationPrincipal CustomUserDetails user
     );
 }

@@ -1,5 +1,7 @@
 package kr.co.isajjim.domains.quote;
 
+import kr.co.isajjim.domains.user.application.request.PartnerServiceInfoRequest;
+import kr.co.isajjim.domains.user.application.usecase.PartnerServiceInfoUseCase;
 import kr.co.isajjim.domains.chat.application.dto.request.ChatMessageRequest;
 import kr.co.isajjim.domains.chat.application.dto.request.ChatReportRequest;
 import kr.co.isajjim.domains.chat.application.dto.response.ChatRoomResponse;
@@ -27,6 +29,7 @@ import kr.co.isajjim.domains.estimate.persistence.entity.LocationDetail;
 import kr.co.isajjim.domains.estimate.persistence.repository.EstimateRepository;
 import kr.co.isajjim.domains.furniture.domain.service.FurnitureService;
 import kr.co.isajjim.domains.image.persistence.entity.Image;
+import kr.co.isajjim.domains.notification.domain.constant.NotificationTarget;
 import kr.co.isajjim.domains.notification.domain.service.NotificationService;
 import kr.co.isajjim.domains.quote.application.request.CustomerQuoteCancelRequest;
 import kr.co.isajjim.domains.quote.application.request.PartnerQuoteSendRequest;
@@ -34,6 +37,8 @@ import kr.co.isajjim.domains.quote.application.request.PriceChangeAnswerRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeRequest;
 import kr.co.isajjim.domains.quote.application.request.QuoteCancelRequest;
 import kr.co.isajjim.domains.quote.application.request.QuoteSelectRequest;
+import kr.co.isajjim.domains.quote.application.response.CustomerQuoteResponse;
+import kr.co.isajjim.domains.quote.application.response.PartnerQuoteRequestResponse;
 import kr.co.isajjim.domains.quote.application.response.QuoteRequestResponse;
 import kr.co.isajjim.domains.quote.application.usecase.CustomerQuoteUseCase;
 import kr.co.isajjim.domains.quote.application.usecase.PartnerQuoteUseCase;
@@ -92,6 +97,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestTemplate;
 
+import java.time.LocalDateTime;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -119,14 +125,13 @@ import static org.mockito.Mockito.*;
 @Import({CustomerQuoteUseCase.class, PartnerQuoteUseCase.class, QuoteService.class, QuoteNotifier.class, QuoteClosingService.class,
         MovingPaymentService.class, SettlementService.class, FeePolicy.class, PartnerMatchingService.class,
         EstimateUseCase.class, EstimateService.class, PartnerProfileService.class, UserService.class,
-        AdminPartnerUseCase.class, UserWithdrawalUseCase.class, NotificationService.class, DeviceTokenService.class,
+        AdminPartnerUseCase.class, PartnerServiceInfoUseCase.class, UserWithdrawalUseCase.class, NotificationService.class, DeviceTokenService.class,
         ChatUseCase.class, ChatReportUseCase.class, ChatReportService.class, ChatService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class QuoteWorkflowTest {
 
     private static final String PHOTO = "https://example.org/room/1/photo.jpg";
     private static final LocalDate MOVING_DATE = LocalDate.now().plusDays(30);
-    private static final Set<DayOfWeek> EVERY_DAY = EnumSet.allOf(DayOfWeek.class);
     private static final PageRequest PAGE = PageRequest.of(0, 20);
 
     @Autowired private CustomerQuoteUseCase customers;
@@ -136,6 +141,7 @@ class QuoteWorkflowTest {
     @Autowired private ChatReportUseCase reports;
     @Autowired private EstimateUseCase estimateUseCase;
     @Autowired private AdminPartnerUseCase admin;
+    @Autowired private PartnerServiceInfoUseCase serviceInfo;
     @Autowired private UserWithdrawalUseCase withdrawal;
     @Autowired private UserRepository users;
     @Autowired private PartnerProfileRepository profiles;
@@ -244,48 +250,146 @@ class QuoteWorkflowTest {
         verifyNoInteractions(s3);
     }
 
-    @DisplayName("규모, 지역, 요일, 쉬는 날, 트럭이 맞고 승인된 업체에만 요청이 간다.")
+    @DisplayName("규모, 지역, 트럭이 맞고 승인됐고 그날 쉬지 않는 업체에만 요청이 간다.")
     @Test
     void requestsOnlyMatchingPartners() {
         Long matching = createPartner("맞는 업체");
-        createPartner("소형 전용", Set.of(MovingScale.SMALL), Set.of(ServiceRegion.JEJU), 9, EVERY_DAY, Set.of(), "제주", true);
-        createPartner("다른 지역", scales(), Set.of(ServiceRegion.SEOUL), 9, EVERY_DAY, Set.of(), "서울", true);
-        createPartner("다른 요일", scales(), Set.of(ServiceRegion.JEJU), 9,
-                Set.of(MOVING_DATE.plusDays(1).getDayOfWeek()), Set.of(), "제주", true);
-        createPartner("쉬는 날", scales(), Set.of(ServiceRegion.JEJU), 9, EVERY_DAY, Set.of(MOVING_DATE), "제주", true);
-        createPartner("트럭 부족", scales(), Set.of(ServiceRegion.JEJU), 2, EVERY_DAY, Set.of(), "제주", true);
-        createPartner("승인 전", scales(), Set.of(ServiceRegion.JEJU), 9, EVERY_DAY, Set.of(), "제주", false);
+        createPartner("소형 전용", Set.of(MovingScale.SMALL), Set.of(ServiceRegion.JEJU), 9, "제주", true);
+        createPartner("다른 지역", scales(), Set.of(ServiceRegion.SEOUL), 9, "서울", true);
+        close(createPartner("그 요일에 쉬는 업체"), Set.of(MOVING_DATE.plusDays(1).getDayOfWeek()), Set.of());
+        close(createPartner("그날 임시로 쉬는 업체"), Set.of(), Set.of(MOVING_DATE));
+        Long restingOtherDays = createPartner("다른 날 쉬는 업체");
+        close(restingOtherDays, Set.of(MOVING_DATE.getDayOfWeek()), Set.of(MOVING_DATE.plusDays(1)));
+        createPartner("트럭 부족", scales(), Set.of(ServiceRegion.JEJU), 2, "제주", true);
+        createPartner("승인 전", scales(), Set.of(ServiceRegion.JEJU), 9, "제주", false);
 
         Long id = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 3), customer).quoteRequestId();
 
-        assertThat(quotes.findByQuoteRequest_IdOrderById(id)).extracting("partnerId").containsExactly(matching);
+        assertThat(quotes.findByQuoteRequest_IdOrderById(id)).extracting("partnerId")
+                .containsExactly(matching, restingOtherDays);
         assertThat(requests.findById(id).orElseThrow().getMovingScale()).isEqualTo(MovingScale.FAMILY);
     }
 
-    @DisplayName("도착 지역도 다니는 업체, 같은 시 업체, 최근 요청이 적은 업체 순으로 최대 10곳을 고른다.")
+    @DisplayName("도착 지역도 다니는 업체, 같은 시 업체, 최근 요청이 적은 업체 순으로 최대 20곳을 고른다.")
     @Test
     void ranksPartnersAndLimitsRecipients() {
         List<Long> others = new ArrayList<>();
-        for (int i = 0; i < 10; i++) {
-            others.add(createPartner("먼 업체" + i, scales(), Set.of(ServiceRegion.JEJU), 9, EVERY_DAY, Set.of(), "제주 서귀포시 1", true));
+        for (int i = 0; i < 20; i++) {
+            others.add(createPartner("먼 업체" + i, scales(), Set.of(ServiceRegion.JEJU), 9, "제주 서귀포시 1", true));
         }
-        Long sameCity = createPartner("같은 시", scales(), Set.of(ServiceRegion.JEJU), 9, EVERY_DAY, Set.of(), "제주특별자치도 제주시 1", true);
+        Long sameCity = createPartner("같은 시", scales(), Set.of(ServiceRegion.JEJU), 9, "제주특별자치도 제주시 1", true);
         Long bothRegions = createPartner("양쪽 지역", scales(), Set.of(ServiceRegion.JEJU, ServiceRegion.BUSAN), 9,
-                EVERY_DAY, Set.of(), "부산 해운대구 1", true);
+                "부산 해운대구 1", true);
 
         Long first = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
-        assertThat(quotes.findByQuoteRequest_IdOrderById(first)).hasSize(10).extracting("partnerId")
-                .startsWith(bothRegions, sameCity).endsWith(others.get(7)).doesNotContain(others.get(8), others.get(9));
+        assertThat(quotes.findByQuoteRequest_IdOrderById(first)).hasSize(20).extracting("partnerId")
+                .startsWith(bothRegions, sameCity).endsWith(others.get(17)).doesNotContain(others.get(18), others.get(19));
 
         Long second = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
         assertThat(quotes.findByQuoteRequest_IdOrderById(second)).extracting("partnerId")
-                .startsWith(bothRegions, sameCity, others.get(8), others.get(9));
+                .startsWith(bothRegions, sameCity, others.get(18), others.get(19));
     }
 
-    @DisplayName("이미 예약된 이사에 트럭을 다 쓰는 날에는 그 업체에 요청이 가지 않는다.")
+    @DisplayName("견적에 나온 크기 이상의 트럭을 대수만큼 가진 업체에만 요청이 간다.")
     @Test
-    void excludesPartnersWhoseTrucksAreBooked() {
-        Long partner = createPartner("트럭 한 대", scales(), Set.of(ServiceRegion.JEJU), 1, EVERY_DAY, Set.of(), "제주", true);
+    void requestsPartnersWithLargeEnoughTrucks() {
+        createPartner("1톤만 아홉 대");
+        createPartnerWithTrucks("2.5톤과 1톤", 9, 1, 0);
+        Long twoMedium = createPartnerWithTrucks("2.5톤 두 대", 0, 2, 0);
+        Long mediumAndLarge = createPartnerWithTrucks("2.5톤과 5톤", 0, 1, 1);
+
+        Long medium = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_2_5_TON, 2), customer).quoteRequestId();
+        Long large = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_5_TON, 1), customer).quoteRequestId();
+
+        assertThat(quotes.findByQuoteRequest_IdOrderById(medium)).extracting("partnerId")
+                .containsExactly(twoMedium, mediumAndLarge);
+        assertThat(quotes.findByQuoteRequest_IdOrderById(large)).extracting("partnerId").containsExactly(mediumAndLarge);
+    }
+
+    @DisplayName("견적을 받은 뒤 업체가 트럭을 줄이면 고객에게 알리고, 견적을 보내거나 고를 수 없다.")
+    @Test
+    void rejectsPartnerWhoseTrucksBecameTooSmall() {
+        Long partner = createPartnerWithTrucks("5톤 한 대", 0, 0, 1);
+        Long id = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_5_TON, 1), customer).quoteRequestId();
+        partners.send(id, partner, new PartnerQuoteSendRequest(900_000L, null));
+        events.clear();
+        changeTrucks(partner, 9, 0, 0);
+
+        assertThat(events.stream(QuoteNotificationEvent.class)).singleElement()
+                .extracting("type").isEqualTo(QuoteNotificationType.QUOTE_UNAVAILABLE);
+        PartnerQuoteRequestResponse request = partners.get(id, partner).request();
+        assertThat(request.shortOfTrucks()).isTrue();
+        assertThat(request.canSendQuote()).isFalse();
+        assertCode(() -> partners.send(id, partner, new PartnerQuoteSendRequest(800_000L, null)), ResponseCode.NOT_ENOUGH_TRUCKS);
+        QuoteRequestResponse shown = customers.get(id, customer);
+        assertThat(shown.quotes()).extracting(CustomerQuoteResponse::dayBooked).containsExactly(true);
+        assertCode(() -> customers.select(id, customer, select(shown, partner, 900_000L)), ResponseCode.PARTNER_FULLY_BOOKED);
+    }
+
+    @DisplayName("견적은 이사 이틀 전까지 요청할 수 있고, 업체는 항상 24시간 안에 답할 수 있다.")
+    @Test
+    void requiresTwoDaysNotice() {
+        createPartner("가 이사");
+        LocalDate today = LocalDate.now();
+        assertCode(() -> customers.create(createEstimate(customer, today.plusDays(1), ItemType.TRUCK_1_TON, 1), customer),
+                ResponseCode.INVALID_MOVING_DATE);
+
+        LocalDateTime before = LocalDateTime.now();
+        QuoteRequestResponse request = customers.create(
+                createEstimate(customer, today.plusDays(2), ItemType.TRUCK_1_TON, 1), customer);
+
+        assertThat(request.expiresAt()).isAfterOrEqualTo(before.plusHours(24)).isBefore(request.movingDate().atStartOfDay());
+    }
+
+    @DisplayName("받은 요청의 날을 쉬는 날로 바꾸면 견적을 보내거나 고를 수 없고 고객에게 알리며, 휴무를 풀면 되돌아온다.")
+    @Test
+    void stopsQuotesOnClosedDay() {
+        Long partner = createPartner("가 이사");
+        Long sent = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
+        Long received = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
+        partners.send(sent, partner, new PartnerQuoteSendRequest(400_000L, null));
+        events.clear();
+
+        serviceInfo.update(partner, closedOn(Set.of(MOVING_DATE)));
+        serviceInfo.update(partner, closedOn(Set.of(MOVING_DATE, MOVING_DATE.plusDays(1))));
+
+        assertThat(events.stream(QuoteNotificationEvent.class)).singleElement().satisfies(event -> {
+            assertThat(event.type()).isEqualTo(QuoteNotificationType.QUOTE_UNAVAILABLE);
+            assertThat(event.recipientIds()).containsExactly(customer);
+            assertThat(event.quoteRequestId()).isEqualTo(sent);
+        });
+        PartnerQuoteRequestResponse closed = partners.get(received, partner).request();
+        assertThat(closed.dayClosed()).isTrue();
+        assertThat(closed.dayBooked()).isFalse();
+        assertThat(closed.canSendQuote()).isFalse();
+        assertCode(() -> partners.send(received, partner, new PartnerQuoteSendRequest(400_000L, null)), ResponseCode.DAY_CLOSED);
+        QuoteRequestResponse shown = customers.get(sent, customer);
+        assertThat(shown.quotes()).extracting(CustomerQuoteResponse::dayBooked).containsExactly(true);
+        assertCode(() -> customers.select(sent, customer, select(shown, partner, 400_000L)), ResponseCode.PARTNER_FULLY_BOOKED);
+
+        serviceInfo.update(partner, closedOn(Set.of()));
+
+        customers.select(sent, customer, select(customers.get(sent, customer), partner, 400_000L));
+    }
+
+    @DisplayName("예약된 날은 임시 휴무일로 지정할 수 없고, 쉬는 요일을 바꿔도 예약은 유지된다.")
+    @Test
+    void keepsReservationWhenPartnerChangesDaysOff() {
+        Long partner = createPartner("가 이사");
+        Long id = reserve(partner);
+
+        assertCode(() -> serviceInfo.update(partner, closedOn(Set.of(MOVING_DATE))), ResponseCode.RESERVED_CLOSED_DATE);
+        serviceInfo.update(partner, new PartnerServiceInfoRequest(Set.of(ServiceRegion.JEJU), 9, 0, 0,
+                Set.of(MOVING_DATE.plusDays(1).getDayOfWeek()), null));
+
+        assertThat(partners.get(id, partner).request().status()).isEqualTo(PartnerQuoteStatus.SELECTED);
+        assertThat(partners.getSchedule(partner, MOVING_DATE, MOVING_DATE)).hasSize(1);
+    }
+
+    @DisplayName("예약이 있는 날에는 트럭이 남아도 그 업체에 요청이 가지 않는다.")
+    @Test
+    void excludesPartnersBookedThatDay() {
+        Long partner = createPartner("트럭 아홉 대");
         reserve(partner);
         Long sameDay = createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1);
         assertCode(() -> customers.create(sameDay, customer), ResponseCode.NO_MATCHING_PARTNER);
@@ -293,6 +397,108 @@ class QuoteWorkflowTest {
 
         Long nextDay = createEstimate(customer, MOVING_DATE.plusDays(1), ItemType.TRUCK_1_TON, 1);
         assertThat(customers.create(nextDay, customer).partnerCount()).isOne();
+    }
+
+    @DisplayName("업체가 견적을 거두면 고객 목록에서 사라지고 해당 요청에 철회 알림이 한 번 나간다.")
+    @Test
+    void notifiesCustomerWhenQuoteIsWithdrawn() {
+        Long partner = createPartner("가 이사");
+        Long id = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
+        partners.send(id, partner, new PartnerQuoteSendRequest(400_000L, null));
+        assertThat(customers.get(id, customer).quotes()).hasSize(1);
+        events.clear();
+
+        partners.withdraw(id, partner);
+
+        assertThat(customers.get(id, customer).quotes()).isEmpty();
+        assertThat(events.stream(QuoteNotificationEvent.class)).singleElement().satisfies(event -> {
+            assertThat(event.type()).isEqualTo(QuoteNotificationType.QUOTE_WITHDRAWN);
+            assertThat(event.type().getTarget()).isEqualTo(NotificationTarget.CUSTOMER);
+            assertThat(event.recipientIds()).containsExactly(customer);
+            assertThat(event.quoteRequestId()).isEqualTo(id);
+            assertThat(event.body()).contains("가 이사");
+        });
+    }
+
+    @DisplayName("다른 고객이 같은 날 예약하면 그날 해당 업체의 견적을 받은 고객에게만 한 번 알린다.")
+    @Test
+    void notifiesCustomerWhenPartnerIsBookedThatDay() {
+        Long partner = createPartner("가 이사");
+        Long other = createUser("다른 고객");
+        Long sent = customers.create(createEstimate(other, MOVING_DATE, ItemType.TRUCK_1_TON, 1), other).quoteRequestId();
+        Long nextDay = customers.create(createEstimate(other, MOVING_DATE.plusDays(1), ItemType.TRUCK_1_TON, 1), other).quoteRequestId();
+        customers.create(createEstimate(other, MOVING_DATE, ItemType.TRUCK_1_TON, 1), other);
+        partners.send(sent, partner, new PartnerQuoteSendRequest(400_000L, null));
+        partners.send(nextDay, partner, new PartnerQuoteSendRequest(400_000L, null));
+        events.clear();
+
+        reserve(partner);
+
+        assertThat(customers.get(sent, other).quotes()).extracting(CustomerQuoteResponse::dayBooked).containsExactly(true);
+        assertThat(customers.get(nextDay, other).quotes()).extracting(CustomerQuoteResponse::dayBooked).containsExactly(false);
+        assertThat(events.stream(QuoteNotificationEvent.class)
+                .filter(event -> event.type().getTarget() == NotificationTarget.CUSTOMER)
+                .filter(event -> event.type() != QuoteNotificationType.QUOTE_SENT)).singleElement().satisfies(event -> {
+            assertThat(event.type()).isEqualTo(QuoteNotificationType.QUOTE_UNAVAILABLE);
+            assertThat(event.recipientIds()).containsExactly(other);
+            assertThat(event.quoteRequestId()).isEqualTo(sent);
+            assertThat(event.body()).contains("가 이사");
+        });
+
+        // 이미 고를 수 없다고 알린 견적은 그날을 쉬는 요일로 바꿔도 다시 알리지 않는다.
+        events.clear();
+        serviceInfo.update(partner, new PartnerServiceInfoRequest(Set.of(ServiceRegion.JEJU), 9, 0, 0,
+                Set.of(MOVING_DATE.plusDays(1).getDayOfWeek()), null));
+        assertThat(events.stream(QuoteNotificationEvent.class)).isEmpty();
+    }
+
+    @DisplayName("보낸 견적이 있는 요청을 넘기거나 업체가 탈퇴하거나 승인이 취소되면 고객에게 알린다.")
+    @Test
+    void notifiesCustomerWhenSentQuoteDisappears() {
+        Long declining = createPartner("넘긴 업체");
+        Long leaving = createPartner("탈퇴한 업체");
+        Long revoked = createPartner("승인 취소된 업체");
+        Long id = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
+        for (Long partner : List.of(declining, leaving, revoked)) {
+            partners.send(id, partner, new PartnerQuoteSendRequest(400_000L, null));
+        }
+        events.clear();
+
+        partners.decline(id, declining);
+        withdrawal.withdraw(leaving);
+        admin.delete(profiles.findByUser_Id(revoked).orElseThrow().getId());
+
+        assertThat(customers.get(id, customer).quotes()).isEmpty();
+        assertThat(events.stream(QuoteNotificationEvent.class)
+                .filter(event -> event.type() == QuoteNotificationType.QUOTE_WITHDRAWN))
+                .hasSize(3).allSatisfy(event -> assertThat(event.recipientIds()).containsExactly(customer));
+    }
+
+    @DisplayName("같은 날 다른 이사가 예약되면 견적을 보내거나 고칠 수 없고, 예약이 취소되면 다시 할 수 있다.")
+    @Test
+    void stopsQuotesOnBookedDay() {
+        Long partner = createPartner("업체");
+        Long sent = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
+        Long received = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
+        Long nextDay = customers.create(createEstimate(customer, MOVING_DATE.plusDays(1), ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
+        partners.send(sent, partner, new PartnerQuoteSendRequest(400_000L, null));
+        Long reserved = reserve(partner);
+
+        for (Long id : List.of(sent, received)) {
+            var request = partners.get(id, partner).request();
+            assertThat(request.dayBooked()).isTrue();
+            assertThat(request.canSendQuote()).isFalse();
+            assertCode(() -> partners.send(id, partner, new PartnerQuoteSendRequest(410_000L, null)), ResponseCode.DAY_ALREADY_BOOKED);
+        }
+        assertThat(partners.getList(partner, null, PAGE).getContent()).filteredOn("dayBooked", true)
+                .extracting("quoteRequestId").containsExactlyInAnyOrder(sent, received);
+        assertThat(partners.get(reserved, partner).request().dayBooked()).isFalse();
+        assertCode(() -> customers.select(sent, customer, select(customers.get(sent, customer), partner, 400_000L)),
+                ResponseCode.PARTNER_FULLY_BOOKED);
+        partners.send(nextDay, partner, new PartnerQuoteSendRequest(400_000L, null));
+
+        partners.cancelReservation(reserved, partner, new QuoteCancelRequest("차량 고장"));
+        assertThat(partners.send(received, partner, new PartnerQuoteSendRequest(410_000L, null)).dayBooked()).isFalse();
     }
 
     @DisplayName("동시에 견적을 보내도 다섯 개까지만 받고, 하나를 거두면 다시 한 자리가 생긴다.")
@@ -335,6 +541,44 @@ class QuoteWorkflowTest {
         assertThat(partners.get(id, waiting).request().canSendQuote()).isTrue();
         partners.send(id, waiting, new PartnerQuoteSendRequest(410_000L, null));
         assertThat(customers.get(id, customer).quotes()).hasSize(5);
+    }
+
+    @DisplayName("견적을 보낸 업체가 그날 다른 이사를 예약하면 그 견적은 고를 수 없다고 알리고 다섯 개에 세지 않는다.")
+    @Test
+    void doesNotCountQuotesOfPartnersBookedThatDay() {
+        List<Long> partnerIds = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            partnerIds.add(createPartner("업체" + i));
+        }
+        Long id = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
+        partnerIds.subList(0, 5).forEach(partner -> partners.send(id, partner, new PartnerQuoteSendRequest(400_000L, null)));
+        Long booked = partnerIds.get(0);
+        Long sixth = partnerIds.get(5);
+        Long seventh = partnerIds.get(6);
+        assertThat(customers.get(id, customer).acceptingQuotes()).isFalse();
+        assertCode(() -> partners.send(id, sixth, new PartnerQuoteSendRequest(400_000L, null)), ResponseCode.QUOTE_CLOSED);
+
+        Long reserved = reserve(booked);
+        QuoteRequestResponse opened = customers.get(id, customer);
+        assertThat(opened.acceptingQuotes()).isTrue();
+        assertThat(opened.quotes()).filteredOn(CustomerQuoteResponse::dayBooked)
+                .extracting(CustomerQuoteResponse::partnerId).containsExactly(booked);
+        assertThat(customers.getList(customer, null, PAGE).getContent())
+                .filteredOn(request -> request.quoteRequestId().equals(id)).containsExactly(opened);
+        assertThat(customers.get(reserved, customer).quotes()).noneMatch(CustomerQuoteResponse::dayBooked);
+        assertThat(partners.getList(sixth, null, PAGE).getContent())
+                .filteredOn(request -> request.quoteRequestId().equals(id)).allMatch(PartnerQuoteRequestResponse::canSendQuote);
+
+        partners.send(id, sixth, new PartnerQuoteSendRequest(410_000L, null));
+        assertThat(customers.get(id, customer).acceptingQuotes()).isFalse();
+
+        // 예약이 취소되면 고를 수 있는 견적이 여섯 개가 되지만 새 견적은 더 받지 않는다.
+        partners.cancelReservation(reserved, booked, new QuoteCancelRequest("차량 고장"));
+        QuoteRequestResponse revived = customers.get(id, customer);
+        assertThat(revived.quotes()).hasSize(6).noneMatch(CustomerQuoteResponse::dayBooked);
+        assertThat(revived.acceptingQuotes()).isFalse();
+        assertCode(() -> partners.send(id, seventh, new PartnerQuoteSendRequest(400_000L, null)), ResponseCode.QUOTE_CLOSED);
+        customers.select(id, customer, select(revived, booked, 400_000L));
     }
 
     @DisplayName("기한이 지나면 견적을 보내거나 고칠 수 없지만 고객은 받은 견적을 고를 수 있다.")
@@ -515,10 +759,38 @@ class QuoteWorkflowTest {
                 .extracting("companyName", "status").containsExactly("업체", PartnerQuoteStatus.COMPLETED);
     }
 
-    @DisplayName("트럭이 한 대뿐인 업체를 두 고객이 동시에 골라도 한 명만 예약된다.")
+    @DisplayName("이사를 당일에 마쳐도 그날 다른 이사는 예약되지 않는다.")
     @Test
-    void doesNotBookTheSameTruckTwice() throws Exception {
-        Long partner = createPartner("트럭 한 대", scales(), Set.of(ServiceRegion.JEJU), 1, EVERY_DAY, Set.of(), "제주", true);
+    void keepsTheDayBookedAfterCompletion() {
+        Long partner = createPartner("업체");
+        Long waiting = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
+        partners.send(waiting, partner, new PartnerQuoteSendRequest(400_000L, null));
+        Long done = reserve(partner);
+        moveTo(waiting, LocalDate.now());
+        moveTo(done, LocalDate.now());
+        customers.complete(done, customer);
+
+        QuoteRequestResponse request = customers.get(waiting, customer);
+        assertThat(request.quotes()).singleElement().extracting("dayBooked").isEqualTo(true);
+        assertCode(() -> customers.select(waiting, customer, select(request, partner, 400_000L)), ResponseCode.PARTNER_FULLY_BOOKED);
+    }
+
+    @DisplayName("예약한 견적을 다시 고르면 업체가 안 된다고 하지 않고 이미 처리된 요청이라고 답한다.")
+    @Test
+    void rejectsSelectingTheReservedQuoteAgain() {
+        Long partner = createPartner("업체");
+        Long id = customers.create(createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1), customer).quoteRequestId();
+        partners.send(id, partner, new PartnerQuoteSendRequest(400_000L, null));
+        QuoteSelectRequest selection = select(customers.get(id, customer), partner, 400_000L);
+        customers.select(id, customer, selection);
+
+        assertCode(() -> customers.select(id, customer, selection), ResponseCode.INVALID_QUOTE_STATUS);
+    }
+
+    @DisplayName("여러 고객이 같은 날 한 업체를 동시에 골라도 한 명만 예약된다.")
+    @Test
+    void doesNotBookTheSameDayTwice() throws Exception {
+        Long partner = createPartner("트럭 아홉 대");
         List<Long> customerIds = List.of(customer, createUser("고객2"), createUser("고객3"));
         var barrier = new CyclicBarrier(customerIds.size());
         var pool = Executors.newFixedThreadPool(customerIds.size());
@@ -581,7 +853,7 @@ class QuoteWorkflowTest {
             "경기 성남시 분당구 판교역로 1, 경기 성남시 분당구"
     })
     void hidesAttachedStreetNumbers(String address, String expected) {
-        createPartner("업체", scales(), EnumSet.allOf(ServiceRegion.class), 9, EVERY_DAY, Set.of(), "제주", true);
+        createPartner("업체", scales(), EnumSet.allOf(ServiceRegion.class), 9, "제주", true);
         Long estimateId = createEstimate(customer, MOVING_DATE, ItemType.TRUCK_1_TON, 1);
         jdbc.update("update location_detail set address = ? where location_detail_id = "
                 + "(select start_location_id from estimate where estimate_id = ?)", address, estimateId);
@@ -792,21 +1064,41 @@ class QuoteWorkflowTest {
     }
 
     private Long createPartner(String companyName) {
-        return createPartner(companyName, scales(), Set.of(ServiceRegion.JEJU), 9, EVERY_DAY, Set.of(), "제주", true);
+        return createPartner(companyName, scales(), Set.of(ServiceRegion.JEJU), 9, "제주", true);
     }
 
     private Long createPartner(String companyName, Set<MovingScale> scales, Set<ServiceRegion> regions, int trucks,
-                               Set<DayOfWeek> days, Set<LocalDate> closedDates, String address, boolean approved) {
+                               String address, boolean approved) {
         Long userId = createUser(companyName);
         PartnerProfile profile = PartnerProfile.create(users.findById(userId).orElseThrow(), companyName, "대표",
                 UUID.randomUUID().toString(), address, "02-1234-5678", "소개", "https://example.org/registration.jpg");
         profile.updateMovingScales(scales);
-        profile.updateServiceInfo(regions, trucks, 0, 0, days, closedDates);
+        profile.updateServiceInfo(regions, trucks, 0, 0, Set.of(), Set.of());
         if (approved) {
             profile.approve();
         }
         profiles.save(profile);
         return userId;
+    }
+
+    private Long createPartnerWithTrucks(String companyName, int oneTon, int twoPointFiveTon, int fiveTon) {
+        Long userId = createPartner(companyName);
+        changeTrucks(userId, oneTon, twoPointFiveTon, fiveTon);
+        return userId;
+    }
+
+    private void changeTrucks(Long partnerId, int oneTon, int twoPointFiveTon, int fiveTon) {
+        serviceInfo.update(partnerId, new PartnerServiceInfoRequest(
+                Set.of(ServiceRegion.JEJU), oneTon, twoPointFiveTon, fiveTon, null, null));
+    }
+
+    private void close(Long partnerId, Set<DayOfWeek> availableDays, Set<LocalDate> closedDates) {
+        transactions.executeWithoutResult(status -> profiles.findByUser_Id(partnerId).orElseThrow()
+                .updateServiceInfo(Set.of(ServiceRegion.JEJU), 9, 0, 0, availableDays, closedDates));
+    }
+
+    private static PartnerServiceInfoRequest closedOn(Set<LocalDate> dates) {
+        return new PartnerServiceInfoRequest(Set.of(ServiceRegion.JEJU), 9, 0, 0, null, dates);
     }
 
     private Long createEstimate(Long ownerId, LocalDate date, ItemType type, int quantity) {

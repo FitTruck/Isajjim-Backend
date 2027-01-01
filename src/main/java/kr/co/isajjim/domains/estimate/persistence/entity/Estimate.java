@@ -77,6 +77,17 @@ public class Estimate extends BaseEntity {
         this.estimateItems.clear();
     }
 
+    public TruckFleet getTrucks() {
+        return new TruckFleet(countOf(ItemType.TRUCK_1_TON), countOf(ItemType.TRUCK_2_5_TON), countOf(ItemType.TRUCK_5_TON));
+    }
+
+    private long countOf(ItemType type) {
+        return estimateItems.stream()
+                .filter(item -> item.getType() == type && item.getQuantity() != null && item.getQuantity() > 0)
+                .mapToLong(EstimateItem::getQuantity)
+                .sum();
+    }
+
     public void updateEstimate(LocalDate date) {
         this.preferredMovingDate = (date != null) ? date : this.preferredMovingDate;
     }

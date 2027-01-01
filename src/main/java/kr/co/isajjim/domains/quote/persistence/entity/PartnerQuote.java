@@ -98,6 +98,11 @@ public class PartnerQuote extends BaseEntity {
         return status == PartnerQuoteStatus.RECEIVED || status == PartnerQuoteStatus.SENT;
     }
 
+    // 고객이 아직 업체를 고르지 않았고 업체도 견적을 보낼 수 있거나 보낸 상태인지
+    public boolean isUndecided() {
+        return (isAwaitingChoice() || status == PartnerQuoteStatus.DECLINED) && quoteRequest.isOpen();
+    }
+
     private void clearQuote() {
         this.price = null;
         this.message = null;

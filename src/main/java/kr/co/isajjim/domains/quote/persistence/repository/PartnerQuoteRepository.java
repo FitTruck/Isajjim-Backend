@@ -15,10 +15,13 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public interface PartnerQuoteRepository extends JpaRepository<PartnerQuote, Long> {
 
     record PartnerAmount(Long partnerId, Long amount) {}
+
+    record BookedDay(Long partnerId, LocalDate movingDate) {}
 
     List<PartnerQuote> findByQuoteRequest_IdOrderById(Long quoteRequestId);
 
@@ -66,13 +69,23 @@ public interface PartnerQuoteRepository extends JpaRepository<PartnerQuote, Long
                                     @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     @Query("""
-            select q.partnerId, sum(r.requiredCapacityKg) from PartnerQuote q join q.quoteRequest r
-            where q.partnerId in :partnerIds and q.status = :status and r.movingDate = :movingDate
-            group by q.partnerId
+            select q from PartnerQuote q join fetch q.quoteRequest r
+            where q.partnerId = :partnerId and r.movingDate >= :today
+            and q.status = kr.co.isajjim.domains.quote.domain.constant.PartnerQuoteStatus.SENT
+            and r.status = kr.co.isajjim.domains.quote.domain.constant.QuoteRequestStatus.OPEN
+            order by q.id
             """)
-    List<PartnerAmount> sumBookedCapacity(@Param("partnerIds") Collection<Long> partnerIds,
-                                          @Param("status") PartnerQuoteStatus status,
-                                          @Param("movingDate") LocalDate movingDate);
+    List<PartnerQuote> findOpenSent(@Param("partnerId") Long partnerId, @Param("today") LocalDate today);
+
+    // 이사를 당일에 마쳐도 그날은 한 건을 맡은 날이므로 완료한 이사도 센다.
+    @Query("""
+            select q.partnerId, r.movingDate from PartnerQuote q join q.quoteRequest r
+            where q.partnerId in :partnerIds and r.movingDate in :movingDates
+            and q.status in (kr.co.isajjim.domains.quote.domain.constant.PartnerQuoteStatus.SELECTED,
+                kr.co.isajjim.domains.quote.domain.constant.PartnerQuoteStatus.COMPLETED)
+            """)
+    Set<BookedDay> findBookedDays(@Param("partnerIds") Collection<Long> partnerIds,
+                                  @Param("movingDates") Collection<LocalDate> movingDates);
 
     @Query("""
             select q.partnerId, count(q) from PartnerQuote q
