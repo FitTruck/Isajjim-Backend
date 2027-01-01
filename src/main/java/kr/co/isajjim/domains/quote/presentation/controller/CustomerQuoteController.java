@@ -3,6 +3,7 @@ package kr.co.isajjim.domains.quote.presentation.controller;
 import jakarta.validation.Valid;
 import kr.co.isajjim.domains.quote.application.request.CustomerQuoteCancelRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeAnswerRequest;
+import kr.co.isajjim.domains.quote.application.request.QuoteIssueRequest;
 import kr.co.isajjim.domains.quote.application.request.QuoteSelectRequest;
 import kr.co.isajjim.domains.quote.application.response.QuoteRequestResponse;
 import kr.co.isajjim.domains.quote.application.usecase.CustomerQuoteUseCase;
@@ -95,6 +96,17 @@ public class CustomerQuoteController implements CustomerQuoteApi {
             @AuthenticationPrincipal CustomUserDetails user
     ) {
         QuoteRequestResponse response = customerQuoteUseCase.complete(quoteRequestId, user.getUserId());
+        return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK, response));
+    }
+
+    @Override
+    @PostMapping("/quote-requests/{quoteRequestId}/issue")
+    public ResponseEntity<ApiResponse<QuoteRequestResponse>> reportIssue(
+            @PathVariable Long quoteRequestId,
+            @RequestBody @Valid QuoteIssueRequest request,
+            @AuthenticationPrincipal CustomUserDetails user
+    ) {
+        QuoteRequestResponse response = customerQuoteUseCase.reportIssue(quoteRequestId, user.getUserId(), request);
         return ResponseEntity.ok(ApiResponse.ofSuccess(ResponseCode.OK, response));
     }
 }

@@ -16,6 +16,7 @@ import kr.co.isajjim.domains.quote.persistence.entity.QuoteRequest;
 import kr.co.isajjim.domains.user.persistence.entity.PartnerProfile;
 import kr.co.isajjim.global.utils.ContactMasker;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,7 +31,8 @@ public class QuoteMapper {
     public static QuoteRequestResponse toCustomerResponse(QuoteRequest request, List<PartnerQuote> quotes,
                                                           Map<Long, PartnerProfile> profiles,
                                                           List<MovingPayment> payments, boolean acceptingQuotes,
-                                                          Predicate<PartnerQuote> dayBooked) {
+                                                          Predicate<PartnerQuote> dayBooked,
+                                                          LocalDateTime paymentDueAt, LocalDateTime autoCompleteAt) {
         return QuoteRequestResponse.builder()
                 .quoteRequestId(request.getId())
                 .estimateId(request.getEstimateId())
@@ -47,6 +49,9 @@ public class QuoteMapper {
                         .map(quote -> toCustomerQuote(quote, profiles.get(quote.getPartnerId()), dayBooked.test(quote)))
                         .toList())
                 .payment(PaymentSummaryResponse.of(payments, bookedPrice(quotes)))
+                .paymentDueAt(paymentDueAt)
+                .autoCompleteAt(autoCompleteAt)
+                .issueReportedAt(request.getIssueReportedAt())
                 .completedAt(request.getCompletedAt())
                 .canceledBy(request.getCanceledBy())
                 .cancelReason(request.getCancelReason())
@@ -99,6 +104,7 @@ public class QuoteMapper {
                 .message(quote.getMessage())
                 .proposedPrice(quote.getProposedPrice())
                 .proposedReason(quote.getProposedReason())
+                .issueReportedAt(quote.getStatus() == PartnerQuoteStatus.SELECTED ? request.getIssueReportedAt() : null)
                 .completedAt(quote.getStatus() == PartnerQuoteStatus.COMPLETED ? request.getCompletedAt() : null)
                 .canceledBy(canceled ? request.getCanceledBy() : null)
                 .cancelReason(canceled ? request.getCancelReason() : null)

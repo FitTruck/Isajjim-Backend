@@ -33,6 +33,28 @@ public interface QuoteRequestRepository extends JpaRepository<QuoteRequest, Long
                                             @Param("status") QuoteRequestStatus status);
 
     @Query("""
+            select r.id from QuoteRequest r
+            where r.status = kr.co.isajjim.domains.quote.domain.constant.QuoteRequestStatus.RESERVED
+            and r.paymentDueAt <= :before order by r.paymentDueAt
+            """)
+    List<Long> findIdsByPaymentDueBefore(@Param("before") LocalDateTime before);
+
+    // 완료 확인을 요청받고 하루가 지나도록 답이 없는 예약
+    @Query("""
+            select r.id from QuoteRequest r
+            where r.status = kr.co.isajjim.domains.quote.domain.constant.QuoteRequestStatus.RESERVED
+            and r.completionRequestedAt <= :before and r.issueReportedAt is null order by r.completionRequestedAt
+            """)
+    List<Long> findIdsAwaitingCompletion(@Param("before") LocalDateTime before);
+
+    @Query("""
+            select r from QuoteRequest r
+            where r.status = kr.co.isajjim.domains.quote.domain.constant.QuoteRequestStatus.RESERVED
+            and r.issueReportedAt is not null order by r.issueReportedAt, r.id
+            """)
+    Page<QuoteRequest> findWithOpenIssue(Pageable pageable);
+
+    @Query("""
             select r from QuoteRequest r
             where r.customerId = :customerId and (:estimateId is null or r.estimateId = :estimateId)
             order by r.id desc

@@ -59,6 +59,9 @@ public record PartnerQuoteRequestResponse(
         @Schema(description = "금액 변경 이유")
         String proposedReason,
 
+        @Schema(description = "고객이 이사에 문제가 있다고 알린 시각. 관리자가 확인하는 동안 자동 완료가 멈춥니다.")
+        LocalDateTime issueReportedAt,
+
         @Schema(description = "이사를 완료한 시각")
         LocalDateTime completedAt,
 

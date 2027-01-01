@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import kr.co.isajjim.domains.quote.application.request.CustomerQuoteCancelRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeAnswerRequest;
+import kr.co.isajjim.domains.quote.application.request.QuoteIssueRequest;
 import kr.co.isajjim.domains.quote.application.request.QuoteSelectRequest;
 import kr.co.isajjim.domains.quote.application.response.QuoteRequestResponse;
 import kr.co.isajjim.global.annotation.swagger.*;
@@ -174,5 +175,24 @@ public interface CustomerQuoteApi {
     ResponseEntity<ApiResponse<QuoteRequestResponse>> completeMoving(
             @PathVariable Long quoteRequestId,
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails user
+    );
+
+    @Operation(
+            summary = "이사 문제 알리기",
+            description = "이사 당일부터 예약된 이사의 문제를 알립니다. 관리자가 처리할 때까지 자동 완료가 멈추고, 그사이 직접 완료할 수는 있습니다."
+    )
+    @ApiResponseExplanations(
+            success = @ApiSuccessResponseExplanation(responseClass = QuoteRequestResponse.class, description = "접수 성공"),
+            errors = {
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.INVALID_METHOD_ARGUMENT),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.NOT_FOUND_QUOTE_REQUEST),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.INVALID_QUOTE_STATUS),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.MOVING_NOT_STARTED)
+            }
+    )
+    ResponseEntity<ApiResponse<QuoteRequestResponse>> reportIssue(
+            @PathVariable Long quoteRequestId,
+            @RequestBody @Valid QuoteIssueRequest request,
+            @AuthenticationPrincipal CustomUserDetails user
     );
 }

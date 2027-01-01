@@ -5,6 +5,7 @@ import kr.co.isajjim.domains.estimate.domain.constant.TruckFleet;
 import kr.co.isajjim.domains.estimate.persistence.entity.Estimate;
 import kr.co.isajjim.domains.estimate.persistence.entity.LocationDetail;
 import kr.co.isajjim.domains.estimate.persistence.repository.EstimateRepository;
+import kr.co.isajjim.domains.payment.domain.service.FeePolicy;
 import kr.co.isajjim.domains.payment.domain.service.MovingPaymentService;
 import kr.co.isajjim.domains.payment.domain.service.SettlementService;
 import kr.co.isajjim.domains.payment.persistence.entity.MovingPayment;
@@ -34,6 +35,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -58,6 +60,7 @@ public class QuoteService {
     private final EstimateRepository estimateRepository;
     private final MovingPaymentService movingPaymentService;
     private final SettlementService settlementService;
+    private final FeePolicy feePolicy;
 
     // 견적서를 잠근 상태에서 호출해야 같은 견적서로 두 번 요청되지 않는다.
     public QuoteRequest prepareRequest(Estimate estimate, Long customerId) {
@@ -76,7 +79,7 @@ public class QuoteService {
             throw new BaseException(ResponseCode.INCOMPLETE_ESTIMATE);
         }
         // 이틀 전까지만 받으므로 업체가 답할 24시간이 이사 당일 전에 끝난다.
-        if (movingDate.isBefore(now.toLocalDate().plusDays(MIN_NOTICE_DAYS))) {
+        if (!isRequestable(movingDate, now.toLocalDate())) {
             throw new BaseException(ResponseCode.INVALID_MOVING_DATE);
         }
         return QuoteRequest.builder()
@@ -89,6 +92,10 @@ public class QuoteService {
                 .requiredCapacityKg(requiredCapacityKg)
                 .expiresAt(now.plusHours(RESPONSE_HOURS))
                 .build();
+    }
+
+    public boolean isRequestable(LocalDate movingDate, LocalDate today) {
+        return !movingDate.isBefore(today.plusDays(MIN_NOTICE_DAYS));
     }
 
     public List<PartnerQuote> createRequest(QuoteRequest request, List<Long> partnerIds) {
@@ -279,9 +286,46 @@ public class QuoteService {
         }
     }
 
-    public void validateCompletionRequest(PartnerQuote quote) {
+    public void requestCompletion(PartnerQuote quote) {
         requireStatus(quote, PartnerQuoteStatus.SELECTED);
         requireMovingDay(quote.getQuoteRequest());
+        quote.getQuoteRequest().requestCompletion(LocalDateTime.now());
+    }
+
+    // 고객이 답하지 않으면 이사가 자동으로 완료되는 시각. 자동 완료 대상이 아니면 null.
+    public LocalDateTime getAutoCompleteAt(QuoteRequest request, List<PartnerQuote> quotes, List<MovingPayment> payments) {
+        if (!feePolicy.isEnabled() || !request.isReserved() || request.getCompletionRequestedAt() == null
+                || request.getIssueReportedAt() != null || payments.stream().anyMatch(MovingPayment::isConfirming)) {
+            return null;
+        }
+        long paid = payments.stream().mapToLong(MovingPayment::paidAmount).sum();
+        if (paid != getReserved(quotes).getPrice()) {
+            return null;
+        }
+        // 완료 요청보다 늦게 결제했으면 결제한 때부터 센다. 결제하자마자 완료되면 고객이 문제를 알릴 시간이 없다.
+        LocalDateTime startedAt = payments.stream().filter(payment -> payment.paidAmount() > 0)
+                .map(MovingPayment::getApprovedAt).filter(Objects::nonNull)
+                .reduce(request.getCompletionRequestedAt(), (latest, at) -> at.isAfter(latest) ? at : latest);
+        return ReservationDeadlines.autoCompleteAt(startedAt);
+    }
+
+    // 고객이 지켜야 하는 첫 결제 기한. 앱 결제를 끄면 적용하지 않는다.
+    public LocalDateTime getPaymentDueAt(QuoteRequest request) {
+        return feePolicy.isEnabled() && request.isReserved() ? request.getPaymentDueAt() : null;
+    }
+
+    // 관리자가 완료하거나 취소할 때까지 자동 완료를 멈춘다. 그사이 고객이 직접 완료할 수는 있다.
+    public PartnerQuote reportIssue(QuoteRequest request, List<PartnerQuote> quotes, String detail) {
+        if (!request.isReserved() || request.getIssueReportedAt() != null) {
+            throw new BaseException(ResponseCode.INVALID_QUOTE_STATUS);
+        }
+        requireMovingDay(request);
+        request.reportIssue(LocalDateTime.now(), detail);
+        return getReserved(quotes);
+    }
+
+    public Page<QuoteRequest> getOpenIssues(Pageable pageable) {
+        return quoteRequestRepository.findWithOpenIssue(PageRequests.unsorted(pageable));
     }
 
     // 선택되지 않은 업체 중 견적을 보냈던 업체의 ID를 돌려준다.
@@ -298,6 +342,10 @@ public class QuoteService {
         }
         selected.updateStatus(PartnerQuoteStatus.SELECTED);
         request.reserve();
+        if (feePolicy.isEnabled()) {
+            request.startPaymentDeadline(
+                    ReservationDeadlines.paymentDueAt(LocalDateTime.now(), request.getMovingDate()));
+        }
         return closeAwaiting(quotes);
     }
 

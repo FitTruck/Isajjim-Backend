@@ -7,6 +7,7 @@ import kr.co.isajjim.domains.payment.persistence.entity.MovingPayment;
 import kr.co.isajjim.domains.quote.application.mapper.QuoteMapper;
 import kr.co.isajjim.domains.quote.application.request.CustomerQuoteCancelRequest;
 import kr.co.isajjim.domains.quote.application.request.PriceChangeAnswerRequest;
+import kr.co.isajjim.domains.quote.application.request.QuoteIssueRequest;
 import kr.co.isajjim.domains.quote.application.request.QuoteSelectRequest;
 import kr.co.isajjim.domains.quote.application.response.QuoteRequestResponse;
 import kr.co.isajjim.domains.quote.domain.constant.CanceledBy;
@@ -134,6 +135,16 @@ public class CustomerQuoteUseCase {
         return toResponse(request, quotes);
     }
 
+    @Transactional
+    public QuoteRequestResponse reportIssue(Long quoteRequestId, Long customerId, QuoteIssueRequest body) {
+        QuoteRequest request = quoteService.getForCustomerUpdate(quoteRequestId, customerId);
+        List<PartnerQuote> quotes = quoteService.getQuotes(quoteRequestId);
+        PartnerQuote reserved = quoteService.reportIssue(request, quotes, body.detail().strip());
+        quoteNotifier.notify(reserved.getPartnerId(), QuoteNotificationType.ISSUE_REPORTED, request,
+                "고객이 이사에 문제가 있다고 알려 관리자가 확인하고 있습니다.");
+        return toResponse(request, quotes);
+    }
+
     private QuoteRequestResponse toResponse(QuoteRequest request, List<PartnerQuote> quotes) {
         return toResponse(request, quotes, getProfiles(quotes),
                 movingPaymentService.getPayments(List.of(request.getId())), quoteService.getUnavailableQuotes(quotes));
@@ -144,7 +155,8 @@ public class CustomerQuoteUseCase {
                                             UnavailableQuotes unavailable) {
         return QuoteMapper.toCustomerResponse(request, quotes, profiles, payments,
                 quoteService.isAcceptingQuotes(request, quotes, unavailable),
-                unavailable::contains);
+                unavailable::contains, quoteService.getPaymentDueAt(request),
+                quoteService.getAutoCompleteAt(request, quotes, payments));
     }
 
     private Map<Long, PartnerProfile> getProfiles(Collection<PartnerQuote> quotes) {

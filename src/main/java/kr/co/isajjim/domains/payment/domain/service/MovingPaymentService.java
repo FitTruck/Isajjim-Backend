@@ -90,6 +90,7 @@ public class MovingPaymentService {
             return;
         }
         payment.approve(approvedAt);
+        request.clearPaymentDeadline();
         Optional<PartnerQuote> booked = findBooked(request);
         refundExcess(payments, booked.map(PartnerQuote::getPrice).orElse(0L), "예약이 취소되었거나 금액이 변경됨");
         booked.ifPresent(quote -> quoteNotifier.notify(quote.getPartnerId(), QuoteNotificationType.PAYMENT_COMPLETED,
@@ -121,6 +122,12 @@ public class MovingPaymentService {
             throw new BaseException(ResponseCode.PAYMENT_REQUIRED);
         }
         return payments.stream().filter(payment -> payment.paidAmount() > 0).toList();
+    }
+
+    // 요청을 잠근 상태에서 호출한다.
+    public boolean hasPaidOrConfirming(Long quoteRequestId) {
+        return movingPaymentRepository.findByQuoteRequestIdForUpdate(quoteRequestId).stream()
+                .anyMatch(payment -> payment.isConfirming() || payment.paidAmount() > 0);
     }
 
     public List<MovingPayment> getPayments(Collection<Long> quoteRequestIds) {

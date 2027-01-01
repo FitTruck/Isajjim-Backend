@@ -49,6 +49,15 @@ public record QuoteRequestResponse(
         @Schema(description = "이사 비용 결제 상태")
         PaymentSummaryResponse payment,
 
+        @Schema(description = "결제해야 하는 기한. 지나면 예약이 자동으로 취소됩니다. 기한이 없거나 결제했으면 null")
+        LocalDateTime paymentDueAt,
+
+        @Schema(description = "고객이 답하지 않으면 이사가 자동으로 완료되는 시각. 대상이 아니면 null")
+        LocalDateTime autoCompleteAt,
+
+        @Schema(description = "고객이 문제를 알린 시각")
+        LocalDateTime issueReportedAt,
+
         @Schema(description = "이사를 완료한 시각")
         LocalDateTime completedAt,
 

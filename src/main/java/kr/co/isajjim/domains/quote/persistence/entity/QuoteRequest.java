@@ -16,7 +16,9 @@ import java.time.LocalDateTime;
 @Table(name = "quote_request", indexes = {
         @Index(name = "idx_quote_request_estimate", columnList = "estimate_id"),
         @Index(name = "idx_quote_request_customer", columnList = "customer_id, created_date"),
-        @Index(name = "idx_quote_request_moving_date", columnList = "moving_date")
+        @Index(name = "idx_quote_request_moving_date", columnList = "moving_date"),
+        @Index(name = "idx_quote_request_payment_due", columnList = "status, payment_due_at"),
+        @Index(name = "idx_quote_request_completion", columnList = "status, completion_requested_at")
 })
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -61,6 +63,21 @@ public class QuoteRequest extends BaseEntity {
     @Column(nullable = false)
     private LocalDateTime expiresAt;
 
+    // 첫 결제를 마쳐야 하는 기한. 앱 결제가 꺼져 있거나 결제를 마쳤으면 없다.
+    private LocalDateTime paymentDueAt;
+
+    private LocalDateTime paymentRemindedAt;
+
+    // 업체가 이사 완료 확인을 처음 요청한 시각
+    private LocalDateTime completionRequestedAt;
+
+    private LocalDateTime completionRemindedAt;
+
+    private LocalDateTime issueReportedAt;
+
+    @Column(length = 1000)
+    private String issueDetail;
+
     private LocalDateTime completedAt;
 
     @Enumerated(EnumType.STRING)
@@ -79,6 +96,35 @@ public class QuoteRequest extends BaseEntity {
 
     public void reserve() {
         this.status = QuoteRequestStatus.RESERVED;
+    }
+
+    public void startPaymentDeadline(LocalDateTime dueAt) {
+        this.paymentDueAt = dueAt;
+    }
+
+    public void clearPaymentDeadline() {
+        this.paymentDueAt = null;
+    }
+
+    public void markPaymentReminded(LocalDateTime now) {
+        this.paymentRemindedAt = now;
+    }
+
+    // 다시 요청해도 자동 완료가 미뤄지지 않도록 처음 시각을 유지한다.
+    public void requestCompletion(LocalDateTime now) {
+        if (completionRequestedAt == null) {
+            this.completionRequestedAt = now;
+            this.completionRemindedAt = now;
+        }
+    }
+
+    public void markCompletionReminded(LocalDateTime now) {
+        this.completionRemindedAt = now;
+    }
+
+    public void reportIssue(LocalDateTime now, String detail) {
+        this.issueReportedAt = now;
+        this.issueDetail = detail;
     }
 
     public void complete() {
