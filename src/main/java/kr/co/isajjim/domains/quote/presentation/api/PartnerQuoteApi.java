@@ -103,7 +103,9 @@ public interface PartnerQuoteApi {
                     @ApiErrorResponseExplanation(exceptionCode = ResponseCode.INVALID_METHOD_ARGUMENT),
                     @ApiErrorResponseExplanation(exceptionCode = ResponseCode.SETTLEMENT_ACCOUNT_REQUIRED),
                     @ApiErrorResponseExplanation(exceptionCode = ResponseCode.QUOTE_CLOSED),
-                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.DAY_ALREADY_BOOKED)
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.DAY_ALREADY_BOOKED),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.DAY_CLOSED),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.NOT_ENOUGH_TRUCKS)
             }
     )
     ResponseEntity<ApiResponse<PartnerQuoteRequestResponse>> sendQuote(

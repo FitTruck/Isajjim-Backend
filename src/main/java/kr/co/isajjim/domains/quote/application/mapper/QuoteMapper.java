@@ -10,6 +10,7 @@ import kr.co.isajjim.domains.quote.application.response.QuoteRequestResponse;
 import kr.co.isajjim.domains.payment.application.response.PaymentSummaryResponse;
 import kr.co.isajjim.domains.payment.persistence.entity.MovingPayment;
 import kr.co.isajjim.domains.quote.domain.constant.PartnerQuoteStatus;
+import kr.co.isajjim.domains.quote.domain.service.UnavailableQuotes;
 import kr.co.isajjim.domains.quote.persistence.entity.PartnerQuote;
 import kr.co.isajjim.domains.quote.persistence.entity.QuoteRequest;
 import kr.co.isajjim.domains.user.persistence.entity.PartnerProfile;
@@ -78,7 +79,7 @@ public class QuoteMapper {
     }
 
     public static PartnerQuoteRequestResponse toPartnerResponse(PartnerQuote quote, boolean canSendQuote,
-                                                                boolean dayBooked) {
+                                                                UnavailableQuotes unavailable) {
         QuoteRequest request = quote.getQuoteRequest();
         boolean canceled = quote.getStatus() == PartnerQuoteStatus.CANCELED;
         return PartnerQuoteRequestResponse.builder()
@@ -90,7 +91,9 @@ public class QuoteMapper {
                 .endArea(request.getEndArea())
                 .expiresAt(request.getExpiresAt())
                 .canSendQuote(canSendQuote)
-                .dayBooked(dayBooked)
+                .dayBooked(unavailable.isBooked(quote))
+                .dayClosed(unavailable.isClosed(quote))
+                .shortOfTrucks(unavailable.isShortOfTrucks(quote))
                 .customerId(VISIBLE_TO_CUSTOMER.contains(quote.getStatus()) ? request.getCustomerId() : null)
                 .price(quote.getPrice())
                 .message(quote.getMessage())

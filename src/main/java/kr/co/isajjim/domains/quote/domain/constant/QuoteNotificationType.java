@@ -10,6 +10,8 @@ import lombok.RequiredArgsConstructor;
 public enum QuoteNotificationType {
     REQUEST_RECEIVED(NotificationTarget.PARTNER, "새 견적 요청"),
     QUOTE_SENT(NotificationTarget.CUSTOMER, "견적 도착"),
+    QUOTE_WITHDRAWN(NotificationTarget.CUSTOMER, "견적 철회"),
+    QUOTE_UNAVAILABLE(NotificationTarget.CUSTOMER, "견적 예약 불가"),
     QUOTE_SELECTED(NotificationTarget.PARTNER, "예약 확정"),
     QUOTE_NOT_SELECTED(NotificationTarget.PARTNER, "견적 마감"),
     PRICE_CHANGE_PROPOSED(NotificationTarget.CUSTOMER, "금액 변경 요청"),

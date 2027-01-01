@@ -31,10 +31,13 @@ public record PartnerServiceInfoRequest(
         @NotNull @PositiveOrZero @Max(1000)
         Integer fiveTonTruckCount,
 
-        @Schema(description = "이전 앱이 보내는 값. 업체를 고를 때 쓰지 않으므로 새 앱은 생략합니다.", deprecated = true)
+        @Schema(description = "이사하는 요일. 빠진 요일은 매주 쉽니다. 생략하면 저장된 값을 유지합니다.",
+                example = "[\"MONDAY\", \"SATURDAY\"]")
+        @Size(min = 1)
         Set<@NotNull DayOfWeek> availableDays,
 
-        @Schema(description = "이전 앱이 보내는 값. 업체를 고를 때 쓰지 않으므로 새 앱은 생략합니다.", deprecated = true)
+        @Schema(description = "임시 휴무일. 생략하면 저장된 값을 유지하고, 빈 목록이면 모두 지웁니다.",
+                example = "[\"2027-01-20\"]")
         @Size(max = 366)
         Set<@NotNull LocalDate> closedDates
 ) {

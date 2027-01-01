@@ -38,6 +38,12 @@ public record PartnerQuoteRequestResponse(
         @Schema(description = "같은 날 예약된 다른 이사가 있어 견적을 보낼 수 없는지 여부", example = "false")
         boolean dayBooked,
 
+        @Schema(description = "그날이 쉬는 날이라 견적을 보낼 수 없는지 여부", example = "false")
+        boolean dayClosed,
+
+        @Schema(description = "이 이사에 필요한 트럭이 부족해 견적을 보낼 수 없는지 여부", example = "false")
+        boolean shortOfTrucks,
+
         @Schema(description = "고객의 유저 ID. 견적을 보낸 뒤 공개하며, 채팅방을 열 때 targetId로 사용합니다.", example = "3")
         Long customerId,
 

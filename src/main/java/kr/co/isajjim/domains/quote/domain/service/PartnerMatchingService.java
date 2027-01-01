@@ -1,6 +1,7 @@
 package kr.co.isajjim.domains.quote.domain.service;
 
 import kr.co.isajjim.domains.chat.persistence.repository.ChatRoomRepository;
+import kr.co.isajjim.domains.estimate.domain.constant.TruckFleet;
 import kr.co.isajjim.domains.quote.persistence.entity.QuoteRequest;
 import kr.co.isajjim.domains.quote.persistence.repository.PartnerQuoteRepository;
 import kr.co.isajjim.domains.quote.persistence.repository.PartnerQuoteRepository.BookedDay;
@@ -32,10 +33,9 @@ public class PartnerMatchingService {
     private final PartnerQuoteRepository partnerQuoteRepository;
     private final ChatRoomRepository chatRoomRepository;
 
-    // 규모, 출발 지역, 보유 트럭이 맞고 그날 예약이 없으며 고객과 서로 차단하지 않은 업체만 고른다.
-    // 그날 이사할 수 있는지는 업체가 요청을 보고 정한다.
+    // 규모, 출발 지역, 보유 트럭이 맞고 그날 쉬거나 예약이 없으며 고객과 서로 차단하지 않은 업체만 고른다.
     // 도착 지역도 다니는 업체, 출발지와 같은 시·군·구 업체, 최근 7일간 요청을 적게 받은 업체 순으로 추천한다.
-    public List<Long> recommend(QuoteRequest request) {
+    public List<Long> recommend(QuoteRequest request, TruckFleet requiredTrucks) {
         ServiceRegion startRegion = region(request.getStartArea());
         ServiceRegion endRegion = region(request.getEndArea());
         List<PartnerProfile> candidates = partnerProfileRepository.findAvailable(ApprovalStatus.APPROVED,
@@ -55,7 +55,8 @@ public class PartnerMatchingService {
         return candidates.stream()
                 .filter(profile -> !blocked.contains(partnerId(profile)))
                 .filter(profile -> !booked.contains(partnerId(profile)))
-                .filter(profile -> profile.getTruckCapacityKg() >= request.getRequiredCapacityKg())
+                .filter(profile -> !profile.isClosedOn(request.getMovingDate()))
+                .filter(profile -> profile.getTrucks().covers(requiredTrucks))
                 .sorted(Comparator
                         .comparing((PartnerProfile profile) -> !profile.getServiceRegions().contains(endRegion))
                         .thenComparing(profile -> !isInDistrict(profile, startRegion, startDistrict))

@@ -41,7 +41,7 @@ public record CustomerQuoteResponse(
         @Schema(description = "견적을 보낸 시각")
         LocalDateTime sentAt,
 
-        @Schema(description = "업체가 그날 다른 이사를 예약해 고를 수 없는지 여부. 5개 제한에 세지 않습니다.", example = "false")
+        @Schema(description = "업체가 그날 다른 이사를 예약했거나 쉬어서 고를 수 없는지 여부. 5개 제한에 세지 않습니다.", example = "false")
         boolean dayBooked
 ) {
 }

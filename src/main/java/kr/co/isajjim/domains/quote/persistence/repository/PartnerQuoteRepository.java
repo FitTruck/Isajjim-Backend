@@ -68,6 +68,15 @@ public interface PartnerQuoteRepository extends JpaRepository<PartnerQuote, Long
     List<PartnerQuote> findSchedule(@Param("partnerId") Long partnerId, @Param("status") PartnerQuoteStatus status,
                                     @Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    @Query("""
+            select q from PartnerQuote q join fetch q.quoteRequest r
+            where q.partnerId = :partnerId and r.movingDate >= :today
+            and q.status = kr.co.isajjim.domains.quote.domain.constant.PartnerQuoteStatus.SENT
+            and r.status = kr.co.isajjim.domains.quote.domain.constant.QuoteRequestStatus.OPEN
+            order by q.id
+            """)
+    List<PartnerQuote> findOpenSent(@Param("partnerId") Long partnerId, @Param("today") LocalDate today);
+
     // 이사를 당일에 마쳐도 그날은 한 건을 맡은 날이므로 완료한 이사도 센다.
     @Query("""
             select q.partnerId, r.movingDate from PartnerQuote q join q.quoteRequest r

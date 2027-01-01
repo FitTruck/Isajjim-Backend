@@ -17,9 +17,9 @@ import kr.co.isajjim.domains.quote.domain.constant.PartnerQuoteStatus;
 import kr.co.isajjim.domains.quote.domain.constant.QuoteNotificationType;
 import kr.co.isajjim.domains.quote.domain.service.QuoteNotifier;
 import kr.co.isajjim.domains.quote.domain.service.QuoteService;
+import kr.co.isajjim.domains.quote.domain.service.UnavailableQuotes;
 import kr.co.isajjim.domains.quote.persistence.entity.PartnerQuote;
 import kr.co.isajjim.domains.quote.persistence.entity.QuoteRequest;
-import kr.co.isajjim.domains.quote.persistence.repository.PartnerQuoteRepository.BookedDay;
 import kr.co.isajjim.domains.user.domain.service.PartnerProfileService;
 import kr.co.isajjim.domains.user.domain.service.UserService;
 import kr.co.isajjim.domains.user.persistence.entity.PartnerProfile;
@@ -30,6 +30,7 @@ import kr.co.isajjim.infra.s3.domain.service.S3Service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -63,8 +64,8 @@ public class PartnerQuoteUseCase {
         List<PartnerQuote> quotes = quoteService.getQuotes(requestIds);
         Map<Long, List<PartnerQuote>> quotesByRequest = quotes.stream()
                 .collect(Collectors.groupingBy(quote -> quote.getQuoteRequest().getId()));
-        Set<BookedDay> bookedDays = quoteService.getBookedDays(quotes);
-        return page.map(quote -> toResponse(quote, quotesByRequest.get(quote.getQuoteRequest().getId()), bookedDays));
+        UnavailableQuotes unavailable = quoteService.getUnavailableQuotes(quotes);
+        return page.map(quote -> toResponse(quote, quotesByRequest.get(quote.getQuoteRequest().getId()), unavailable));
     }
 
     public List<PartnerQuoteRequestResponse> getSchedule(Long partnerId, LocalDate from, LocalDate to) {
@@ -73,7 +74,7 @@ public class PartnerQuoteUseCase {
         }
         partnerProfileService.getApprovedByUserId(partnerId);
         return quoteService.getSchedule(partnerId, from, to).stream()
-                .map(quote -> QuoteMapper.toPartnerResponse(quote, false, false))
+                .map(quote -> QuoteMapper.toPartnerResponse(quote, false, UnavailableQuotes.NONE))
                 .toList();
     }
 
@@ -95,10 +96,15 @@ public class PartnerQuoteUseCase {
         return new PartnerQuoteRequestDetailResponse(toResponse(quote), customerName, estimate, payment);
     }
 
-    @Transactional
+    // 그사이 쉬는 날이 바뀌거나 다른 이사가 예약되면 고객에게 알림이 빠지므로 업체도 잠그고, 잠근 뒤의 데이터를 읽는다.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public PartnerQuoteRequestResponse send(Long quoteRequestId, Long partnerId, PartnerQuoteSendRequest body) {
         PartnerQuote quote = quoteService.getForPartnerUpdate(quoteRequestId, partnerId);
-        PartnerProfile profile = partnerProfileService.getApprovedByUserId(partnerId);
+        // 승인 취소는 업체를 먼저 잠그고 예약된 요청을 잠그므로, 예약된 요청이면 업체를 잠그기 전에 끝낸다.
+        if (!quote.getQuoteRequest().isOpen()) {
+            throw new BaseException(ResponseCode.QUOTE_CLOSED);
+        }
+        PartnerProfile profile = partnerProfileService.getApprovedByUserIdForUpdate(partnerId);
         settlementService.validateAccount(partnerId);
         boolean first = quote.getStatus() != PartnerQuoteStatus.SENT;
         quoteService.sendQuote(quote, profile.getCompanyName(), body.price(), body.message());
@@ -113,13 +119,18 @@ public class PartnerQuoteUseCase {
     public PartnerQuoteRequestResponse withdraw(Long quoteRequestId, Long partnerId) {
         PartnerQuote quote = getApprovedForUpdate(quoteRequestId, partnerId);
         quoteService.withdrawQuote(quote);
+        quoteNotifier.notifyWithdrawn(quote);
         return toResponse(quote);
     }
 
     @Transactional
     public PartnerQuoteRequestResponse decline(Long quoteRequestId, Long partnerId) {
         PartnerQuote quote = getApprovedForUpdate(quoteRequestId, partnerId);
+        boolean sent = quote.getStatus() == PartnerQuoteStatus.SENT;
         quoteService.declineRequest(quote);
+        if (sent) {
+            quoteNotifier.notifyWithdrawn(quote);
+        }
         return toResponse(quote);
     }
 
@@ -174,12 +185,11 @@ public class PartnerQuoteUseCase {
 
     private PartnerQuoteRequestResponse toResponse(PartnerQuote quote) {
         List<PartnerQuote> quotes = quoteService.getQuotes(quote.getQuoteRequest().getId());
-        return toResponse(quote, quotes, quoteService.getBookedDays(quotes));
+        return toResponse(quote, quotes, quoteService.getUnavailableQuotes(quotes));
     }
 
     private PartnerQuoteRequestResponse toResponse(PartnerQuote quote, List<PartnerQuote> quotes,
-                                                   Set<BookedDay> bookedDays) {
-        return QuoteMapper.toPartnerResponse(quote, quoteService.canSendQuote(quote, quotes, bookedDays),
-                quoteService.isDayBooked(quote, bookedDays));
+                                                   UnavailableQuotes unavailable) {
+        return QuoteMapper.toPartnerResponse(quote, quoteService.canSendQuote(quote, quotes, unavailable), unavailable);
     }
 }

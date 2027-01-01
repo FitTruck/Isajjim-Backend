@@ -122,8 +122,8 @@ class PartnerServiceInfoTest {
         assertThat(updated.movingScales()).containsExactly(MovingScale.SMALL);
         assertThat(updated.serviceInfo().regions()).containsExactly(ServiceRegion.BUSAN);
         assertThat(updated.serviceInfo().fiveTonTruckCount()).isEqualTo(3);
-        assertThat(updated.serviceInfo().availableDays()).isEmpty();
-        assertThat(updated.serviceInfo().closedDates()).isEmpty();
+        assertThat(updated.serviceInfo().availableDays()).containsExactly(DayOfWeek.MONDAY, DayOfWeek.SATURDAY);
+        assertThat(updated.serviceInfo().closedDates()).containsExactly(HOLIDAY);
     }
 
     @DisplayName("이사 규모 없이 승인된 업체도 소형 이사를 등록할 수 있고, 승인 전에는 바꿀 수 없다.")
@@ -204,7 +204,7 @@ class PartnerServiceInfoTest {
         assertThat(stats.getPrepareStatementCount()).isLessThanOrEqualTo(6);
     }
 
-    @DisplayName("요일을 보내는 이전 앱과 보내지 않는 새 앱의 JSON을 모두 읽고, 지역·트럭이 빠진 영업 정보는 거절한다.")
+    @DisplayName("쉬는 날을 보내거나 생략한 JSON을 모두 읽고, 지역·트럭이 빠지거나 일주일 내내 쉬는 영업 정보는 거절한다.")
     @Test
     void validatesRequestBody() {
         JsonMapper json = JsonMapper.builder().build();
@@ -222,7 +222,7 @@ class PartnerServiceInfoTest {
             assertThat(validator.validate(application(Set.of(), invalid)))
                     .extracting(violation -> violation.getPropertyPath().toString())
                     .containsExactlyInAnyOrder("movingScales", "serviceInfo.regions",
-                            "serviceInfo.truckRegistered");
+                            "serviceInfo.truckRegistered", "serviceInfo.availableDays");
             var negative = new PartnerServiceInfoRequest(Set.of(ServiceRegion.SEOUL), 1, -1, null,
                     Set.of(DayOfWeek.MONDAY), null);
             assertThat(validator.validate(negative))
