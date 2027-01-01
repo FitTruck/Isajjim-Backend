@@ -25,7 +25,7 @@ public interface CustomerQuoteApi {
 
     @Operation(
             summary = "업체 견적 요청",
-            description = "조건에 맞는 업체를 최대 10곳 골라 견적을 요청합니다. 24시간 또는 이사 전날까지 최대 5개의 견적을 받습니다. 요청한 뒤에는 견적서를 수정할 수 없습니다."
+            description = "조건에 맞는 업체를 최대 20곳 골라 견적을 요청합니다. 이사 이틀 전까지 요청할 수 있습니다. 24시간 동안 최대 5개의 견적을 받으며, 그날 이사할 수 없게 된 업체의 견적은 세지 않습니다. 요청한 뒤에는 견적서를 수정할 수 없습니다."
     )
     @ApiResponseExplanations(
             success = @ApiSuccessResponseExplanation(

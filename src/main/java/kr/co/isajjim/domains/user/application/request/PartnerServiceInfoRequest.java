@@ -31,11 +31,13 @@ public record PartnerServiceInfoRequest(
         @NotNull @PositiveOrZero @Max(1000)
         Integer fiveTonTruckCount,
 
-        @Schema(description = "이사가 가능한 요일", example = "[\"MONDAY\", \"SATURDAY\"]")
-        @NotEmpty
+        @Schema(description = "이사하는 요일. 빠진 요일은 매주 쉽니다. 생략하면 저장된 값을 유지합니다.",
+                example = "[\"MONDAY\", \"SATURDAY\"]")
+        @Size(min = 1)
         Set<@NotNull DayOfWeek> availableDays,
 
-        @Schema(description = "가능한 요일이지만 쉬는 날짜. 없으면 생략합니다.", example = "[\"2027-01-01\"]")
+        @Schema(description = "임시 휴무일. 생략하면 저장된 값을 유지하고, 빈 목록이면 모두 지웁니다.",
+                example = "[\"2027-01-20\"]")
         @Size(max = 366)
         Set<@NotNull LocalDate> closedDates
 ) {

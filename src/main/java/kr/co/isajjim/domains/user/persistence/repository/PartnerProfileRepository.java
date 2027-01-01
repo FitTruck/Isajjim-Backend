@@ -12,8 +12,6 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.time.DayOfWeek;
-import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -53,15 +51,11 @@ public interface PartnerProfileRepository extends JpaRepository<PartnerProfile, 
             where p.approvalStatus = :approvalStatus and p.user.id <> :customerId
             and :movingScale member of p.movingScales
             and :startRegion member of p.serviceRegions
-            and :dayOfWeek member of p.availableDays
-            and :movingDate not member of p.closedDates
             """)
     List<PartnerProfile> findAvailable(
             @Param("approvalStatus") ApprovalStatus approvalStatus,
             @Param("customerId") Long customerId,
             @Param("movingScale") MovingScale movingScale,
-            @Param("startRegion") ServiceRegion startRegion,
-            @Param("dayOfWeek") DayOfWeek dayOfWeek,
-            @Param("movingDate") LocalDate movingDate
+            @Param("startRegion") ServiceRegion startRegion
     );
 }

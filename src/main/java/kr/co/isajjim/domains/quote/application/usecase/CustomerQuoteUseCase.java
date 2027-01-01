@@ -14,6 +14,7 @@ import kr.co.isajjim.domains.quote.domain.constant.QuoteNotificationType;
 import kr.co.isajjim.domains.quote.domain.service.PartnerMatchingService;
 import kr.co.isajjim.domains.quote.domain.service.QuoteNotifier;
 import kr.co.isajjim.domains.quote.domain.service.QuoteService;
+import kr.co.isajjim.domains.quote.domain.service.UnavailableQuotes;
 import kr.co.isajjim.domains.quote.persistence.entity.PartnerQuote;
 import kr.co.isajjim.domains.quote.persistence.entity.QuoteRequest;
 import kr.co.isajjim.domains.user.domain.service.PartnerProfileService;
@@ -30,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -51,7 +53,7 @@ public class CustomerQuoteUseCase {
         estimate.validateOwner(customerId);
 
         QuoteRequest request = quoteService.prepareRequest(estimate, customerId);
-        List<Long> partnerIds = partnerMatchingService.recommend(request);
+        List<Long> partnerIds = partnerMatchingService.recommend(request, estimate.getTrucks());
         if (partnerIds.isEmpty()) {
             throw new BaseException(ResponseCode.NO_MATCHING_PARTNER);
         }
@@ -67,12 +69,13 @@ public class CustomerQuoteUseCase {
         Map<Long, List<PartnerQuote>> quotesByRequest = quotes.stream()
                 .collect(Collectors.groupingBy(quote -> quote.getQuoteRequest().getId()));
         Map<Long, PartnerProfile> profiles = getProfiles(quotes);
+        UnavailableQuotes unavailable = quoteService.getUnavailableQuotes(quotes);
         Map<Long, List<MovingPayment>> payments = movingPaymentService
                 .getPayments(requests.map(QuoteRequest::getId).getContent()).stream()
                 .collect(Collectors.groupingBy(MovingPayment::getQuoteRequestId));
         return requests.map(request -> toResponse(request,
                 quotesByRequest.getOrDefault(request.getId(), List.of()), profiles,
-                payments.getOrDefault(request.getId(), List.of())));
+                payments.getOrDefault(request.getId(), List.of()), unavailable));
     }
 
     public QuoteRequestResponse get(Long quoteRequestId, Long customerId) {
@@ -89,12 +92,16 @@ public class CustomerQuoteUseCase {
                 quoteService.getPartnerId(quoteRequestId, body.quoteId()));
         List<PartnerQuote> quotes = quoteService.getQuotes(quoteRequestId);
         PartnerQuote selected = quoteService.findQuote(quotes, body.quoteId());
-        quoteService.validateCapacity(request, partner);
+        quoteService.validateAvailability(request, partner,
+                estimateService.getDetail(request.getEstimateId()).getTrucks());
         List<Long> notSelected = quoteService.selectQuote(request, quotes, selected, body.price());
 
         quoteNotifier.notify(selected.getPartnerId(), QuoteNotificationType.QUOTE_SELECTED, request,
                 request.getMovingDate() + " 이사가 예약되었습니다.");
         quoteNotifier.notify(notSelected, QuoteNotificationType.QUOTE_NOT_SELECTED, request, "고객이 다른 업체를 선택했습니다.");
+        quoteService.getOpenSentQuotes(selected.getPartnerId()).stream()
+                .filter(quote -> quote.getQuoteRequest().getMovingDate().equals(request.getMovingDate()))
+                .forEach(quoteNotifier::notifyUnavailable);
         return toResponse(request, quotes);
     }
 
@@ -129,13 +136,15 @@ public class CustomerQuoteUseCase {
 
     private QuoteRequestResponse toResponse(QuoteRequest request, List<PartnerQuote> quotes) {
         return toResponse(request, quotes, getProfiles(quotes),
-                movingPaymentService.getPayments(List.of(request.getId())));
+                movingPaymentService.getPayments(List.of(request.getId())), quoteService.getUnavailableQuotes(quotes));
     }
 
     private QuoteRequestResponse toResponse(QuoteRequest request, List<PartnerQuote> quotes,
-                                            Map<Long, PartnerProfile> profiles, List<MovingPayment> payments) {
+                                            Map<Long, PartnerProfile> profiles, List<MovingPayment> payments,
+                                            UnavailableQuotes unavailable) {
         return QuoteMapper.toCustomerResponse(request, quotes, profiles, payments,
-                quoteService.isAcceptingQuotes(request, quotes));
+                quoteService.isAcceptingQuotes(request, quotes, unavailable),
+                unavailable::contains);
     }
 
     private Map<Long, PartnerProfile> getProfiles(Collection<PartnerQuote> quotes) {

@@ -22,7 +22,7 @@ public interface PartnerServiceInfoApi {
 
     @Operation(
             summary = "영업 정보 수정",
-            description = "승인된 파트너가 활동 지역, 보유 트럭, 가능한 요일과 쉬는 날짜를 바꿉니다. 보낸 값으로 전체를 교체하며 재심사는 없습니다. 이사 규모는 이사 규모 수정 API로 바꿉니다."
+            description = "승인된 파트너가 활동 지역, 보유 트럭, 쉬는 요일과 임시 휴무일을 바꿉니다. 재심사는 없습니다. 쉬는 날에는 견적 요청을 받지 않고 이미 보낸 견적도 고객이 고를 수 없습니다. 예약은 그대로 유지하며, 예약된 날은 임시 휴무일로 지정할 수 없습니다. 이사 규모는 이사 규모 수정 API로 바꿉니다."
     )
     @ApiResponseExplanations(
             success = @ApiSuccessResponseExplanation(
@@ -32,6 +32,7 @@ public interface PartnerServiceInfoApi {
             errors = {
                     @ApiErrorResponseExplanation(exceptionCode = ResponseCode.INVALID_METHOD_ARGUMENT),
                     @ApiErrorResponseExplanation(exceptionCode = ResponseCode.FORBIDDEN),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.RESERVED_CLOSED_DATE),
                     @ApiErrorResponseExplanation(exceptionCode = ResponseCode.NOT_FOUND_PARTNER_PROFILE)
             }
     )

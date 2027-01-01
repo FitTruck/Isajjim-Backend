@@ -33,7 +33,7 @@ public class QuoteClosingService {
             quoteNotifier.notify(partnerIds, QuoteNotificationType.CANCELED_BY_CUSTOMER, request,
                     "고객이 견적 요청을 취소했습니다.");
         }
-        quoteService.closeByPartner(userId);
+        closeSentQuotes(userId);
     }
 
     public void closeForRevokedPartner(Long partnerId) {
@@ -50,6 +50,11 @@ public class QuoteClosingService {
                         "업체 승인이 취소되어 이사 예약이 취소되었습니다.");
             }
         }
+        closeSentQuotes(partnerId);
+    }
+
+    private void closeSentQuotes(Long partnerId) {
+        quoteService.getOpenSentQuotes(partnerId).forEach(quoteNotifier::notifyWithdrawn);
         quoteService.closeByPartner(partnerId);
     }
 }

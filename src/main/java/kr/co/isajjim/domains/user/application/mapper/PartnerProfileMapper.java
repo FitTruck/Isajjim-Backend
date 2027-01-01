@@ -4,6 +4,7 @@ import kr.co.isajjim.domains.user.application.response.PartnerProfileResponse;
 import kr.co.isajjim.domains.user.application.response.PartnerServiceInfoResponse;
 import kr.co.isajjim.domains.user.persistence.entity.PartnerProfile;
 
+import java.time.DayOfWeek;
 import java.util.Collection;
 import java.util.List;
 
@@ -37,7 +38,8 @@ public class PartnerProfileMapper {
                 .oneTonTruckCount(partnerProfile.getOneTonTruckCount())
                 .twoPointFiveTonTruckCount(partnerProfile.getTwoPointFiveTonTruckCount())
                 .fiveTonTruckCount(partnerProfile.getFiveTonTruckCount())
-                .availableDays(sorted(partnerProfile.getAvailableDays()))
+                .availableDays(partnerProfile.getAvailableDays().isEmpty()
+                        ? List.of(DayOfWeek.values()) : sorted(partnerProfile.getAvailableDays()))
                 .closedDates(sorted(partnerProfile.getClosedDates()))
                 .build();
     }
