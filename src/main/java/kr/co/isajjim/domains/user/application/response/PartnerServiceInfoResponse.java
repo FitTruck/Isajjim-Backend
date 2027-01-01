@@ -22,10 +22,10 @@ public record PartnerServiceInfoResponse(
         @Schema(description = "보유한 5톤 트럭 수", example = "0")
         Integer fiveTonTruckCount,
 
-        @Schema(description = "이사가 가능한 요일", example = "[\"MONDAY\", \"SATURDAY\"]")
+        @Schema(description = "이전 앱이 보낸 요일. 업체를 고를 때 쓰지 않습니다.", deprecated = true)
         List<DayOfWeek> availableDays,
 
-        @Schema(description = "가능한 요일이지만 쉬는 날짜", example = "[\"2027-01-01\"]")
+        @Schema(description = "이전 앱이 보낸 쉬는 날. 업체를 고를 때 쓰지 않습니다.", deprecated = true)
         List<LocalDate> closedDates
 ) {
 }

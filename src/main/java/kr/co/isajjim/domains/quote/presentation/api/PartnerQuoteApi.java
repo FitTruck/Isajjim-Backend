@@ -102,7 +102,8 @@ public interface PartnerQuoteApi {
                     @ApiErrorResponseExplanation(exceptionCode = ResponseCode.NOT_FOUND_QUOTE_REQUEST),
                     @ApiErrorResponseExplanation(exceptionCode = ResponseCode.INVALID_METHOD_ARGUMENT),
                     @ApiErrorResponseExplanation(exceptionCode = ResponseCode.SETTLEMENT_ACCOUNT_REQUIRED),
-                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.QUOTE_CLOSED)
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.QUOTE_CLOSED),
+                    @ApiErrorResponseExplanation(exceptionCode = ResponseCode.DAY_ALREADY_BOOKED)
             }
     )
     ResponseEntity<ApiResponse<PartnerQuoteRequestResponse>> sendQuote(

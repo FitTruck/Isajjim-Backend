@@ -19,6 +19,7 @@ import kr.co.isajjim.domains.quote.domain.service.QuoteNotifier;
 import kr.co.isajjim.domains.quote.domain.service.QuoteService;
 import kr.co.isajjim.domains.quote.persistence.entity.PartnerQuote;
 import kr.co.isajjim.domains.quote.persistence.entity.QuoteRequest;
+import kr.co.isajjim.domains.quote.persistence.repository.PartnerQuoteRepository.BookedDay;
 import kr.co.isajjim.domains.user.domain.service.PartnerProfileService;
 import kr.co.isajjim.domains.user.domain.service.UserService;
 import kr.co.isajjim.domains.user.persistence.entity.PartnerProfile;
@@ -35,6 +36,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @UseCase
@@ -58,10 +60,11 @@ public class PartnerQuoteUseCase {
         partnerProfileService.getApprovedByUserId(partnerId);
         Page<PartnerQuote> page = quoteService.getPartnerRequests(partnerId, status, pageable);
         List<Long> requestIds = page.map(quote -> quote.getQuoteRequest().getId()).getContent();
-        Map<Long, List<PartnerQuote>> quotesByRequest = quoteService.getQuotes(requestIds).stream()
+        List<PartnerQuote> quotes = quoteService.getQuotes(requestIds);
+        Map<Long, List<PartnerQuote>> quotesByRequest = quotes.stream()
                 .collect(Collectors.groupingBy(quote -> quote.getQuoteRequest().getId()));
-        return page.map(quote -> QuoteMapper.toPartnerResponse(quote,
-                quoteService.canSendQuote(quote, quotesByRequest.get(quote.getQuoteRequest().getId()))));
+        Set<BookedDay> bookedDays = quoteService.getBookedDays(quotes);
+        return page.map(quote -> toResponse(quote, quotesByRequest.get(quote.getQuoteRequest().getId()), bookedDays));
     }
 
     public List<PartnerQuoteRequestResponse> getSchedule(Long partnerId, LocalDate from, LocalDate to) {
@@ -70,7 +73,7 @@ public class PartnerQuoteUseCase {
         }
         partnerProfileService.getApprovedByUserId(partnerId);
         return quoteService.getSchedule(partnerId, from, to).stream()
-                .map(quote -> QuoteMapper.toPartnerResponse(quote, false))
+                .map(quote -> QuoteMapper.toPartnerResponse(quote, false, false))
                 .toList();
     }
 
@@ -171,6 +174,12 @@ public class PartnerQuoteUseCase {
 
     private PartnerQuoteRequestResponse toResponse(PartnerQuote quote) {
         List<PartnerQuote> quotes = quoteService.getQuotes(quote.getQuoteRequest().getId());
-        return QuoteMapper.toPartnerResponse(quote, quoteService.canSendQuote(quote, quotes));
+        return toResponse(quote, quotes, quoteService.getBookedDays(quotes));
+    }
+
+    private PartnerQuoteRequestResponse toResponse(PartnerQuote quote, List<PartnerQuote> quotes,
+                                                   Set<BookedDay> bookedDays) {
+        return QuoteMapper.toPartnerResponse(quote, quoteService.canSendQuote(quote, quotes, bookedDays),
+                quoteService.isDayBooked(quote, bookedDays));
     }
 }

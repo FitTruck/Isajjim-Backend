@@ -18,6 +18,7 @@ import kr.co.isajjim.global.utils.ContactMasker;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
 public class QuoteMapper {
@@ -27,7 +28,8 @@ public class QuoteMapper {
 
     public static QuoteRequestResponse toCustomerResponse(QuoteRequest request, List<PartnerQuote> quotes,
                                                           Map<Long, PartnerProfile> profiles,
-                                                          List<MovingPayment> payments, boolean acceptingQuotes) {
+                                                          List<MovingPayment> payments, boolean acceptingQuotes,
+                                                          Predicate<PartnerQuote> dayBooked) {
         return QuoteRequestResponse.builder()
                 .quoteRequestId(request.getId())
                 .estimateId(request.getEstimateId())
@@ -41,7 +43,7 @@ public class QuoteMapper {
                 .acceptingQuotes(acceptingQuotes)
                 .quotes(quotes.stream()
                         .filter(quote -> VISIBLE_TO_CUSTOMER.contains(quote.getStatus()))
-                        .map(quote -> toCustomerQuote(quote, profiles.get(quote.getPartnerId())))
+                        .map(quote -> toCustomerQuote(quote, profiles.get(quote.getPartnerId()), dayBooked.test(quote)))
                         .toList())
                 .payment(PaymentSummaryResponse.of(payments, bookedPrice(quotes)))
                 .completedAt(request.getCompletedAt())
@@ -56,7 +58,7 @@ public class QuoteMapper {
                 .mapToLong(PartnerQuote::getPrice).findFirst().orElse(0);
     }
 
-    private static CustomerQuoteResponse toCustomerQuote(PartnerQuote quote, PartnerProfile profile) {
+    private static CustomerQuoteResponse toCustomerQuote(PartnerQuote quote, PartnerProfile profile, boolean dayBooked) {
         boolean selected = quote.getStatus() == PartnerQuoteStatus.SELECTED;
         return CustomerQuoteResponse.builder()
                 .quoteId(quote.getId())
@@ -71,10 +73,12 @@ public class QuoteMapper {
                 .proposedPrice(quote.getProposedPrice())
                 .proposedReason(quote.getProposedReason())
                 .sentAt(quote.getSentAt())
+                .dayBooked(dayBooked)
                 .build();
     }
 
-    public static PartnerQuoteRequestResponse toPartnerResponse(PartnerQuote quote, boolean canSendQuote) {
+    public static PartnerQuoteRequestResponse toPartnerResponse(PartnerQuote quote, boolean canSendQuote,
+                                                                boolean dayBooked) {
         QuoteRequest request = quote.getQuoteRequest();
         boolean canceled = quote.getStatus() == PartnerQuoteStatus.CANCELED;
         return PartnerQuoteRequestResponse.builder()
@@ -86,6 +90,7 @@ public class QuoteMapper {
                 .endArea(request.getEndArea())
                 .expiresAt(request.getExpiresAt())
                 .canSendQuote(canSendQuote)
+                .dayBooked(dayBooked)
                 .customerId(VISIBLE_TO_CUSTOMER.contains(quote.getStatus()) ? request.getCustomerId() : null)
                 .price(quote.getPrice())
                 .message(quote.getMessage())

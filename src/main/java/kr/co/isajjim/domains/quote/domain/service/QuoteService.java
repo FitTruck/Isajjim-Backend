@@ -13,8 +13,8 @@ import kr.co.isajjim.domains.quote.domain.constant.QuoteRequestStatus;
 import kr.co.isajjim.domains.quote.persistence.entity.PartnerQuote;
 import kr.co.isajjim.domains.quote.persistence.entity.QuoteRequest;
 import kr.co.isajjim.domains.quote.persistence.repository.PartnerQuoteRepository;
+import kr.co.isajjim.domains.quote.persistence.repository.PartnerQuoteRepository.BookedDay;
 import kr.co.isajjim.domains.quote.persistence.repository.QuoteRequestRepository;
-import kr.co.isajjim.domains.quote.persistence.repository.PartnerQuoteRepository.PartnerAmount;
 import kr.co.isajjim.domains.user.domain.constant.MovingScale;
 import kr.co.isajjim.domains.user.persistence.entity.PartnerProfile;
 import kr.co.isajjim.global.common.ResponseCode;
@@ -31,6 +31,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -161,21 +162,47 @@ public class QuoteService {
                 partnerId, customerId, PartnerQuoteStatus.SELECTED);
     }
 
-    public boolean isAcceptingQuotes(QuoteRequest request, List<PartnerQuote> quotes) {
-        return isBeforeDeadline(request) && countSent(quotes) < MAX_QUOTES;
+    // 그날 다른 이사가 예약된 업체의 견적은 고를 수 없으므로 5개에 넣지 않는다.
+    // 그 예약이 취소되면 견적이 되살아나 잠시 5개를 넘을 수 있다.
+    public boolean isAcceptingQuotes(QuoteRequest request, List<PartnerQuote> quotes, Set<BookedDay> bookedDays) {
+        return isBeforeDeadline(request) && quotes.stream()
+                .filter(quote -> quote.getStatus() == PartnerQuoteStatus.SENT && !isDayBooked(quote, bookedDays))
+                .count() < MAX_QUOTES;
+    }
+
+    // 아직 고를 수 있는 견적의 업체들이 그 이사 날짜에 잡아 둔 예약
+    public Set<BookedDay> getBookedDays(Collection<PartnerQuote> quotes) {
+        List<PartnerQuote> undecided = quotes.stream().filter(QuoteService::isUndecided).toList();
+        if (undecided.isEmpty()) {
+            return Set.of();
+        }
+        return partnerQuoteRepository.findBookedDays(
+                undecided.stream().map(PartnerQuote::getPartnerId).collect(Collectors.toSet()),
+                undecided.stream().map(quote -> quote.getQuoteRequest().getMovingDate()).collect(Collectors.toSet()));
+    }
+
+    // 업체가 같은 날 다른 이사를 예약해 이 요청을 맡을 수 없는지
+    public boolean isDayBooked(PartnerQuote quote, Set<BookedDay> bookedDays) {
+        return isUndecided(quote)
+                && bookedDays.contains(new BookedDay(quote.getPartnerId(), quote.getQuoteRequest().getMovingDate()));
     }
 
     // 이미 보낸 견적은 5개가 다 찬 뒤에도 기한 안에서 고칠 수 있다.
-    public boolean canSendQuote(PartnerQuote quote, List<PartnerQuote> quotes) {
-        return switch (quote.getStatus()) {
+    public boolean canSendQuote(PartnerQuote quote, List<PartnerQuote> quotes, Set<BookedDay> bookedDays) {
+        return !isDayBooked(quote, bookedDays) && switch (quote.getStatus()) {
             case SENT -> isBeforeDeadline(quote.getQuoteRequest());
-            case RECEIVED, DECLINED -> isAcceptingQuotes(quote.getQuoteRequest(), quotes);
+            case RECEIVED, DECLINED -> isAcceptingQuotes(quote.getQuoteRequest(), quotes, bookedDays);
             default -> false;
         };
     }
 
     public void sendQuote(PartnerQuote quote, String companyName, long price, String message) {
-        if (!canSendQuote(quote, getQuotes(quote.getQuoteRequest().getId()))) {
+        List<PartnerQuote> quotes = getQuotes(quote.getQuoteRequest().getId());
+        Set<BookedDay> bookedDays = getBookedDays(quotes);
+        if (isDayBooked(quote, bookedDays)) {
+            throw new BaseException(ResponseCode.DAY_ALREADY_BOOKED);
+        }
+        if (!canSendQuote(quote, quotes, bookedDays)) {
             throw new BaseException(ResponseCode.QUOTE_CLOSED);
         }
         quote.send(companyName, price, ContactMasker.mask(message));
@@ -198,12 +225,15 @@ public class QuoteService {
                 .orElseThrow(() -> new BaseException(ResponseCode.NOT_FOUND_QUOTE_REQUEST));
     }
 
-    // 업체 프로필을 잠근 상태에서 호출해야 같은 트럭이 두 번 예약되지 않는다.
-    public void validateCapacity(QuoteRequest request, PartnerProfile profile) {
-        long booked = partnerQuoteRepository.sumBookedCapacity(List.of(profile.getUser().getId()),
-                        PartnerQuoteStatus.SELECTED, request.getMovingDate()).stream()
-                .mapToLong(PartnerAmount::amount).sum();
-        if (profile.getTruckCapacityKg() - booked < request.getRequiredCapacityKg()) {
+    // 업체 프로필을 잠근 상태에서 호출해야 같은 날에 두 번 예약되지 않는다.
+    public void validateAvailability(QuoteRequest request, PartnerProfile profile) {
+        // 이미 예약된 요청을 다시 고르면 그 예약 때문에 업체가 안 된다고 답하지 않도록 먼저 확인한다.
+        if (!request.isOpen()) {
+            throw new BaseException(ResponseCode.INVALID_QUOTE_STATUS);
+        }
+        boolean booked = !partnerQuoteRepository.findBookedDays(List.of(profile.getUser().getId()),
+                List.of(request.getMovingDate())).isEmpty();
+        if (booked || profile.getTruckCapacityKg() < request.getRequiredCapacityKg()) {
             throw new BaseException(ResponseCode.PARTNER_FULLY_BOOKED);
         }
     }
@@ -339,8 +369,10 @@ public class QuoteService {
         return request.isOpen() && LocalDateTime.now().isBefore(request.getExpiresAt());
     }
 
-    private static long countSent(List<PartnerQuote> quotes) {
-        return quotes.stream().filter(quote -> quote.getStatus() == PartnerQuoteStatus.SENT).count();
+    // 고객이 아직 업체를 고르지 않았고 업체도 견적을 보낼 수 있거나 보낸 상태인지
+    private static boolean isUndecided(PartnerQuote quote) {
+        boolean sendable = quote.isAwaitingChoice() || quote.getStatus() == PartnerQuoteStatus.DECLINED;
+        return sendable && quote.getQuoteRequest().isOpen();
     }
 
     private static int requiredCapacityKg(Estimate estimate) {

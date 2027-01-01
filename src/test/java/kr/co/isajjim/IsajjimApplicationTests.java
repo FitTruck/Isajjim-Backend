@@ -142,8 +142,7 @@ class IsajjimApplicationTests {
     void serviceInfoRequiresPartnerRoleAndValidBody() throws Exception {
         String url = "/api/v1/partner/service-info";
         String body = """
-                {"regions":["SEOUL"],"oneTonTruckCount":%d,"twoPointFiveTonTruckCount":0,"fiveTonTruckCount":0,
-                 "availableDays":["MONDAY"]}
+                {"regions":["SEOUL"],"oneTonTruckCount":%d,"twoPointFiveTonTruckCount":0,"fiveTonTruckCount":0}
                 """;
         var user = user(CustomUserDetails.from(-1L, Role.USER, UserStatus.ACTIVE, null));
         var partner = user(CustomUserDetails.from(-1L, Role.PARTNER, UserStatus.ACTIVE, null));

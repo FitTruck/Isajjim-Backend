@@ -22,7 +22,7 @@ public interface PartnerServiceInfoApi {
 
     @Operation(
             summary = "영업 정보 수정",
-            description = "승인된 파트너가 활동 지역, 보유 트럭, 가능한 요일과 쉬는 날짜를 바꿉니다. 보낸 값으로 전체를 교체하며 재심사는 없습니다. 이사 규모는 이사 규모 수정 API로 바꿉니다."
+            description = "승인된 파트너가 활동 지역과 보유 트럭을 바꿉니다. 보낸 값으로 전체를 교체하며 재심사는 없습니다. 이사 규모는 이사 규모 수정 API로 바꿉니다."
     )
     @ApiResponseExplanations(
             success = @ApiSuccessResponseExplanation(

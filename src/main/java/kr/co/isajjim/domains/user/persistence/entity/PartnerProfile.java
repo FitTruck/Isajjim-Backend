@@ -83,7 +83,7 @@ public class PartnerProfile extends BaseEntity {
 
     private Integer fiveTonTruckCount;
 
-    // 이사가 가능한 요일
+    // 이전 앱이 보내는 요일. 업체를 고를 때 쓰지 않으며, 이전 앱을 지원하지 않게 되면 테이블과 함께 지운다.
     @Builder.Default
     @BatchSize(size = 64)
     @ElementCollection
@@ -92,7 +92,7 @@ public class PartnerProfile extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private Set<DayOfWeek> availableDays = new HashSet<>();
 
-    // 가능한 요일이지만 쉬는 날짜
+    // 이전 앱이 보내는 쉬는 날. 위와 같다.
     @Builder.Default
     @BatchSize(size = 64)
     @ElementCollection

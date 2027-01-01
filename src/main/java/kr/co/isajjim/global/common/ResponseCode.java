@@ -85,9 +85,10 @@ public enum ResponseCode {
     MOVING_NOT_STARTED(HttpStatus.CONFLICT, "QUOTE-011", "이사 당일부터 완료할 수 있습니다."),
     ACTIVE_RESERVATION(HttpStatus.CONFLICT, "QUOTE-012", "예약된 이사를 완료하거나 취소한 뒤 탈퇴할 수 있습니다."),
     DAILY_QUOTE_REQUEST_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "QUOTE-013", "하루에 요청할 수 있는 횟수를 넘었습니다."),
-    PARTNER_FULLY_BOOKED(HttpStatus.CONFLICT, "QUOTE-014", "업체의 트럭이 그날 이미 예약되었습니다. 다른 업체를 선택해주세요."),
+    PARTNER_FULLY_BOOKED(HttpStatus.CONFLICT, "QUOTE-014", "업체가 그날 이사할 수 없게 되었습니다. 다른 업체를 선택해주세요."),
     CANCEL_PERIOD_ENDED(HttpStatus.CONFLICT, "QUOTE-015", "이사 당일부터는 업체에 취소를 요청해주세요."),
     UNFINISHED_MOVING(HttpStatus.CONFLICT, "QUOTE-016", "이사 날짜가 된 예약을 먼저 완료하거나 취소해주세요."),
+    DAY_ALREADY_BOOKED(HttpStatus.CONFLICT, "QUOTE-017", "그날 이미 예약된 이사가 있어 견적을 보낼 수 없습니다."),
 
     // 알림
     NOT_FOUND_NOTIFICATION(HttpStatus.NOT_FOUND, "NOTIFICATION-001", "알림을 찾을 수 없습니다."),

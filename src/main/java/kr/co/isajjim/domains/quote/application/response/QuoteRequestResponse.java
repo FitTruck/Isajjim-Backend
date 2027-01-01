@@ -43,7 +43,7 @@ public record QuoteRequestResponse(
         @Schema(description = "지금 견적을 더 받을 수 있는지", example = "true")
         boolean acceptingQuotes,
 
-        @Schema(description = "받은 견적. 최대 5개")
+        @Schema(description = "받은 견적. 고를 수 있는 견적은 최대 5개이며, 그날 다른 이사가 예약된 업체의 견적은 세지 않습니다.")
         List<CustomerQuoteResponse> quotes,
 
         @Schema(description = "이사 비용 결제 상태")

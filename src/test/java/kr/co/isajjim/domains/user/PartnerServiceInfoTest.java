@@ -63,7 +63,7 @@ class PartnerServiceInfoTest {
             Set.of(ServiceRegion.GYEONGGI, ServiceRegion.SEOUL), 2, 1, 0,
             Set.of(DayOfWeek.SATURDAY, DayOfWeek.MONDAY), Set.of(HOLIDAY));
     private static final PartnerServiceInfoRequest BUSAN_INFO = new PartnerServiceInfoRequest(
-            Set.of(ServiceRegion.BUSAN), 0, 0, 3, Set.of(DayOfWeek.SUNDAY), null);
+            Set.of(ServiceRegion.BUSAN), 0, 0, 3, null, null);
 
     @Autowired private EntityManagerFactory emf;
     @Autowired private JdbcTemplate jdbc;
@@ -122,7 +122,7 @@ class PartnerServiceInfoTest {
         assertThat(updated.movingScales()).containsExactly(MovingScale.SMALL);
         assertThat(updated.serviceInfo().regions()).containsExactly(ServiceRegion.BUSAN);
         assertThat(updated.serviceInfo().fiveTonTruckCount()).isEqualTo(3);
-        assertThat(updated.serviceInfo().availableDays()).containsExactly(DayOfWeek.SUNDAY);
+        assertThat(updated.serviceInfo().availableDays()).isEmpty();
         assertThat(updated.serviceInfo().closedDates()).isEmpty();
     }
 
@@ -204,7 +204,7 @@ class PartnerServiceInfoTest {
         assertThat(stats.getPrepareStatementCount()).isLessThanOrEqualTo(6);
     }
 
-    @DisplayName("JSON 요청을 읽고, 지역·요일·트럭이 빠진 영업 정보는 거절한다.")
+    @DisplayName("요일을 보내는 이전 앱과 보내지 않는 새 앱의 JSON을 모두 읽고, 지역·트럭이 빠진 영업 정보는 거절한다.")
     @Test
     void validatesRequestBody() {
         JsonMapper json = JsonMapper.builder().build();
@@ -215,13 +215,14 @@ class PartnerServiceInfoTest {
                      "availableDays":["MONDAY"],"closedDates":["2027-01-01"]}
                     """, PartnerServiceInfoRequest.class);
             assertThat(validator.validate(valid)).isEmpty();
+            assertThat(validator.validate(BUSAN_INFO)).isEmpty();
             assertThat(validator.validate(application(null, null))).isEmpty();
 
             var invalid = new PartnerServiceInfoRequest(Set.of(), 0, 0, 0, Set.of(), null);
             assertThat(validator.validate(application(Set.of(), invalid)))
                     .extracting(violation -> violation.getPropertyPath().toString())
                     .containsExactlyInAnyOrder("movingScales", "serviceInfo.regions",
-                            "serviceInfo.availableDays", "serviceInfo.truckRegistered");
+                            "serviceInfo.truckRegistered");
             var negative = new PartnerServiceInfoRequest(Set.of(ServiceRegion.SEOUL), 1, -1, null,
                     Set.of(DayOfWeek.MONDAY), null);
             assertThat(validator.validate(negative))

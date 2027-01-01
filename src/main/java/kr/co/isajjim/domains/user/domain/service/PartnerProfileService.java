@@ -131,7 +131,7 @@ public class PartnerProfileService {
                 request.oneTonTruckCount(),
                 request.twoPointFiveTonTruckCount(),
                 request.fiveTonTruckCount(),
-                request.availableDays(),
+                request.availableDays() == null ? Set.of() : request.availableDays(),
                 request.closedDates() == null ? Set.of() : request.closedDates()
         );
     }

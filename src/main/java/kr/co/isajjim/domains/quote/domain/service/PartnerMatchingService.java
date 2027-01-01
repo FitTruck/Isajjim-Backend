@@ -1,9 +1,9 @@
 package kr.co.isajjim.domains.quote.domain.service;
 
 import kr.co.isajjim.domains.chat.persistence.repository.ChatRoomRepository;
-import kr.co.isajjim.domains.quote.domain.constant.PartnerQuoteStatus;
 import kr.co.isajjim.domains.quote.persistence.entity.QuoteRequest;
 import kr.co.isajjim.domains.quote.persistence.repository.PartnerQuoteRepository;
+import kr.co.isajjim.domains.quote.persistence.repository.PartnerQuoteRepository.BookedDay;
 import kr.co.isajjim.domains.quote.persistence.repository.PartnerQuoteRepository.PartnerAmount;
 import kr.co.isajjim.domains.user.domain.constant.ApprovalStatus;
 import kr.co.isajjim.domains.user.domain.constant.ServiceRegion;
@@ -25,28 +25,28 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PartnerMatchingService {
 
-    private static final int MAX_PARTNERS = 10;
+    private static final int MAX_PARTNERS = 20;
     private static final int FAIRNESS_DAYS = 7;
 
     private final PartnerProfileRepository partnerProfileRepository;
     private final PartnerQuoteRepository partnerQuoteRepository;
     private final ChatRoomRepository chatRoomRepository;
 
-    // 규모, 출발 지역, 날짜, 남은 트럭 적재량이 맞고 고객과 서로 차단하지 않은 업체만 고른다.
+    // 규모, 출발 지역, 보유 트럭이 맞고 그날 예약이 없으며 고객과 서로 차단하지 않은 업체만 고른다.
+    // 그날 이사할 수 있는지는 업체가 요청을 보고 정한다.
     // 도착 지역도 다니는 업체, 출발지와 같은 시·군·구 업체, 최근 7일간 요청을 적게 받은 업체 순으로 추천한다.
     public List<Long> recommend(QuoteRequest request) {
         ServiceRegion startRegion = region(request.getStartArea());
         ServiceRegion endRegion = region(request.getEndArea());
         List<PartnerProfile> candidates = partnerProfileRepository.findAvailable(ApprovalStatus.APPROVED,
-                request.getCustomerId(), request.getMovingScale(), startRegion,
-                request.getMovingDate().getDayOfWeek(), request.getMovingDate());
+                request.getCustomerId(), request.getMovingScale(), startRegion);
         if (candidates.isEmpty()) {
             return List.of();
         }
 
         List<Long> partnerIds = candidates.stream().map(PartnerMatchingService::partnerId).toList();
-        Map<Long, Long> booked = toMap(partnerQuoteRepository.sumBookedCapacity(partnerIds,
-                PartnerQuoteStatus.SELECTED, request.getMovingDate()));
+        Set<Long> booked = partnerQuoteRepository.findBookedDays(partnerIds, List.of(request.getMovingDate())).stream()
+                .map(BookedDay::partnerId).collect(Collectors.toSet());
         Map<Long, Long> received = toMap(partnerQuoteRepository.countReceivedSince(partnerIds,
                 LocalDateTime.now().minusDays(FAIRNESS_DAYS)));
         Set<Long> blocked = Set.copyOf(chatRoomRepository.findBlockedCounterparts(request.getCustomerId()));
@@ -54,8 +54,8 @@ public class PartnerMatchingService {
 
         return candidates.stream()
                 .filter(profile -> !blocked.contains(partnerId(profile)))
-                .filter(profile -> profile.getTruckCapacityKg() - booked.getOrDefault(partnerId(profile), 0L)
-                        >= request.getRequiredCapacityKg())
+                .filter(profile -> !booked.contains(partnerId(profile)))
+                .filter(profile -> profile.getTruckCapacityKg() >= request.getRequiredCapacityKg())
                 .sorted(Comparator
                         .comparing((PartnerProfile profile) -> !profile.getServiceRegions().contains(endRegion))
                         .thenComparing(profile -> !isInDistrict(profile, startRegion, startDistrict))
