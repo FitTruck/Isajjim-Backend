@@ -21,6 +21,9 @@ import kr.co.isajjim.global.common.ResponseCode;
 import kr.co.isajjim.global.exception.BaseException;
 import kr.co.isajjim.global.security.token.JwtProvider;
 import kr.co.isajjim.infra.ai.application.dto.AIAnalysisResponse;
+import kr.co.isajjim.infra.kakao.application.request.MovingRouteRequest;
+import kr.co.isajjim.infra.kakao.application.response.MovingRouteResponse;
+import kr.co.isajjim.infra.kakao.application.usecase.MovingRouteUseCase;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,6 +64,31 @@ class IsajjimApplicationTests {
     @MockitoBean private OAuthOidcHelper oidc;
     @MockitoBean private GoogleAuthClient google;
     @MockitoBean private NaverAuthClient naver;
+    @MockitoBean private MovingRouteUseCase routes;
+
+    @DisplayName("로그인한 사용자만 두 기본 주소로 추천 경로를 조회할 수 있고 한도를 넘으면 외부 요청을 중단한다.")
+    @Test
+    void movingRouteRequiresValidAddressesAndQuota() throws Exception {
+        String url = "/api/v1/moving-routes";
+        String body = """
+                {"origin":"서울 중구 세종대로 110","destination":"부산 연제구 중앙대로 1001"}
+                """;
+        var customer = user(CustomUserDetails.from(42L, Role.USER, UserStatus.ACTIVE, null));
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isUnauthorized());
+        mvc.perform(post(url).with(customer).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(routes, limits);
+        when(routes.getMovingRoute(new MovingRouteRequest("서울 중구 세종대로 110", "부산 연제구 중앙대로 1001")))
+                .thenReturn(new MovingRouteResponse(396638, 16669, List.of(new double[]{127, 37}, new double[]{129, 35})));
+        mvc.perform(post(url).with(customer).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.distance").value(396638))
+                .andExpect(jsonPath("$.data.duration").value(16669)).andExpect(jsonPath("$.data.points[0][0]").value(127.0));
+        verify(limits).movingRoute(42L);
+        doThrow(new BaseException(ResponseCode.TOO_MANY_REQUESTS)).when(limits).movingRoute(42L);
+        mvc.perform(post(url).with(customer).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isTooManyRequests());
+        verify(routes).getMovingRoute(any());
+    }
 
     @DisplayName("앱 소셜 회원가입은 약관에 동의해야 완료되고, 다른 소셜 계정과 섞이지 않는다.")
     @Test

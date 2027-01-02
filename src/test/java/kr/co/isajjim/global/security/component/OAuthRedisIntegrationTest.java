@@ -103,7 +103,7 @@ class OAuthRedisIntegrationTest {
     @DisplayName("요청 한도는 사용자별 파일 수로 따로 계산되고, 시간이 지나면 초기화된다.")
     @Test
     void rateLimitsCountFilesIndependentlyPerUserAndExpire() {
-        var limits = new ResourceRateLimiter(redis, 5, 2, 1);
+        var limits = new ResourceRateLimiter(redis, 5, 2, 1, 1);
         long id = ThreadLocalRandom.current().nextLong(1_000_000_000_000L, Long.MAX_VALUE - 1);
         try {
             limits.analyze(id, 3);
@@ -113,10 +113,12 @@ class OAuthRedisIntegrationTest {
             limits.upload(id, 2);
             limits.summarize(id);
             assertThatThrownBy(() -> limits.summarize(id)).isInstanceOf(BaseException.class);
+            limits.movingRoute(id);
+            assertThatThrownBy(() -> limits.movingRoute(id)).isInstanceOf(BaseException.class);
             assertThat(redis.getExpire("quota:analysis:" + id)).isBetween(1L, 60L);
         } finally {
             redis.delete(List.of("quota:analysis:" + id, "quota:analysis:" + (id + 1),
-                    "quota:upload:" + id, "quota:summary:" + id));
+                    "quota:upload:" + id, "quota:summary:" + id, "quota:moving-route:" + id));
         }
     }
 

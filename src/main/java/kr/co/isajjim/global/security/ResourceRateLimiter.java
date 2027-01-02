@@ -25,15 +25,18 @@ public class ResourceRateLimiter {
     private final int analysisImages;
     private final int uploads;
     private final int summaries;
+    private final int movingRoutes;
 
     public ResourceRateLimiter(StringRedisTemplate redis,
                                @Value("${limits.analysis-images-per-minute:100}") int analysisImages,
                                @Value("${limits.uploads-per-minute:200}") int uploads,
-                               @Value("${limits.summaries-per-minute:10}") int summaries) {
+                               @Value("${limits.summaries-per-minute:10}") int summaries,
+                               @Value("${limits.moving-routes-per-minute:6}") int movingRoutes) {
         this.redis = redis;
         this.analysisImages = analysisImages;
         this.uploads = uploads;
         this.summaries = summaries;
+        this.movingRoutes = movingRoutes;
     }
 
     public void analyze(Long userId, int images) {
@@ -46,6 +49,10 @@ public class ResourceRateLimiter {
 
     public void summarize(Long userId) {
         acquire("summary", userId, 1, summaries);
+    }
+
+    public void movingRoute(Long userId) {
+        acquire("moving-route", userId, 1, movingRoutes);
     }
 
     private void acquire(String resource, Long userId, int cost, int limit) {
